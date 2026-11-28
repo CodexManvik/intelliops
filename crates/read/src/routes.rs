@@ -13,7 +13,6 @@ use axum::{Json, Router};
 use futures_util::stream::{self, Stream};
 use serde::Deserialize;
 use serde_json::json;
-use subtle::ConstantTimeEq;
 use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::ReadModel;
@@ -28,18 +27,15 @@ pub struct Read {
     model: Arc<Mutex<ReadModel>>,
     changes: broadcast::Sender<()>,
     peers: Arc<Peers>,
-    /// Set in token auth mode.
-    token: Option<String>,
 }
 
 impl Read {
     #[must_use]
-    pub fn new(model: ReadModel, peers: Peers, token: Option<String>) -> Self {
+    pub fn new(model: ReadModel, peers: Peers) -> Self {
         Self {
             model: Arc::new(Mutex::new(model)),
             changes: broadcast::channel(SUBSCRIBER_BACKLOG).0,
             peers: Arc::new(peers),
-            token,
         }
     }
 
@@ -155,19 +151,7 @@ fn safe_label(value: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "_.:-".contains(c))
 }
 
-#[derive(Deserialize)]
-struct StreamQuery {
-    token: Option<String>,
-}
-
-/// `EventSource` cannot set headers, so this route takes `?token=` instead.
-async fn stream_changes(State(read): State<Read>, Query(query): Query<StreamQuery>) -> Response {
-    if let Some(expected) = &read.token {
-        let given = query.token.unwrap_or_default();
-        if !bool::from(given.as_bytes().ct_eq(expected.as_bytes())) {
-            return detail(StatusCode::UNAUTHORIZED, "Unauthorized");
-        }
-    }
+async fn stream_changes(State(read): State<Read>) -> Response {
     let events = events(read.changes.subscribe());
     let sse = Sse::new(events).keep_alive(KeepAlive::new().interval(KEEPALIVE).text("keepalive"));
     (

@@ -30,8 +30,8 @@ Act 1's commands below were run end-to-end and verified; use them verbatim.
 
 This runs the hardened configuration: **`AUTH_MODE=token`** (edge auth on) and
 **`STORE_BACKEND=postgres`** (durable state). The base compose already sets `STORE_BACKEND=postgres`;
-the `deploy/docker-compose.auth.yml` overlay turns auth on with a shared demo token
-(`intelliops-demo-token`).
+the `deploy/docker-compose.auth.yml` overlay turns auth on with public demo tokens: a shared
+read token (`intelliops-demo-token`) and a personal one (`demo-operator-token`) for approving.
 
 ### 1. Bring up the stack
 
@@ -55,7 +55,8 @@ Both return `200`.
 Set the token once:
 
 ```bash
-export TOKEN=intelliops-demo-token
+export TOKEN=intelliops-demo-token       # reads
+export OPERATOR=demo-operator-token      # approves, as demo-operator
 ```
 
 Without it, the console's data endpoints are locked:
@@ -80,13 +81,12 @@ cd frontend
 cp .env.example .env.local
 # edit .env.local:
 #   VITE_DATA_MODE=live
-#   VITE_AUTH_TOKEN=intelliops-demo-token
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). It loads because the frontend now attaches
-`Authorization: Bearer <VITE_AUTH_TOKEN>` on every request (without the token set, the console would
-get 401s — that's the auth-coverage fix).
+Open [http://localhost:5173](http://localhost:5173) and sign in with `demo-operator-token`. The
+token is kept in that browser tab only; nothing secret is built into the console. The shared token
+also signs in, but cannot approve anything.
 
 ### 4. Drive an incident
 
@@ -301,10 +301,10 @@ kind delete cluster --name intelliops
 - **A service isn't answering.** Check `/ready` (not just `/health`): `/health` says the process is
   up, `/ready` says it can reach Redis + Postgres (503 with a `failed` list until it can). The
   `migrate` job must finish before the store services are ready.
-- **The console shows 401s / no data.** Under `AUTH_MODE=token` the console must send the token —
-  set `VITE_AUTH_TOKEN` in `frontend/.env.local` to match `INTELLIOPS_AUTH_TOKEN`.
+- **The console asks you to sign in.** Under `AUTH_MODE=token` it needs a token; use a personal
+  one (`demo-operator-token` on compose) if you want to approve.
 - **`reset.sh` returns 401.** Under token mode the reset endpoints are gated — run it with
-  `AUTH_TOKEN=<token> ./scripts/reset.sh`.
+  `AUTH_TOKEN=demo-operator-token ./scripts/reset.sh`.
 
 ## Honest notes
 
@@ -313,6 +313,5 @@ kind delete cluster --name intelliops
 - **Simulation controls.** `/break`, `/fix`, `/reset`, `/reset-baseline`, `/reset-approvals` are
   simulation controls, not production endpoints. Under `AUTH_MODE=token` they're gated like
   everything else, and they must be removed or gated when pointed at a real system.
-- **The demo token isn't a real secret.** `VITE_AUTH_TOKEN` is compiled into the frontend bundle, so
-  it's a shared demo token, not a per-user credential. A real deployment would use per-user tokens
-  or an identity provider — see [docs/OPERATIONS.md](OPERATIONS.md).
+- **The demo tokens aren't secrets.** They are in this repository. A real deployment supplies its
+  own, or puts an identity provider in front — see [docs/OPERATIONS.md](OPERATIONS.md).

@@ -40,6 +40,18 @@ impl Config {
 
     /// A value that does not parse is an error: starting with a silently
     /// defaulted setting is worse than not starting.
+    /// What this service presents to its peers: its own token if it has one,
+    /// else the shared one. `None` when auth is off.
+    #[must_use]
+    pub fn service_token(&self) -> Option<String> {
+        if self.get("auth_mode", "off") != "token" {
+            return None;
+        }
+        [self.get("service_token", ""), self.get("auth_token", "")]
+            .into_iter()
+            .find(|token| !token.is_empty())
+    }
+
     pub fn number<T: std::str::FromStr>(&self, name: &str, default: T) -> Result<T, String> {
         match self.vars.get(name) {
             None => Ok(default),

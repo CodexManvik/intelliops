@@ -152,6 +152,16 @@ console:
   nodePort: 30080
 readNodePort: 30007      # NodePort for the read service (browser reaches SSE/REST)
 
+# Used when env.AUTH_MODE is "token" (templates/auth-secret.yaml). Set them with
+# --set-string at install; never commit real values.
+auth:
+  existingSecret: ""
+  token: ""
+  serviceTokens:
+    action: ""
+    feedback: ""
+  operatorTokens: {}      # e.g. --set-string auth.operatorTokens.oncall-alice=...
+
 # Refuse traffic into the release's pods from anywhere else, except the
 # published NodePorts (templates/networkpolicy.yaml).
 networkPolicy:

@@ -6,7 +6,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use intelliops_contracts::{
     ApprovalRequest, AuditRecord, AuthorDecision, DecisionOutcome, Disposition, HitlMode, Playbook,
     ProposalStatus, ProposedPlaybook, Timestamp,
@@ -19,6 +19,7 @@ use crate::author::{Author, DraftSituation, NoTrace, Toolbox};
 use crate::context::SystemContext;
 use crate::drafting::{Hub, draft_in_background, stream_run};
 use crate::rbac::Policy;
+use intelliops_service::Principal;
 
 #[derive(Clone)]
 pub struct Governance {
@@ -28,8 +29,8 @@ pub struct Governance {
     pub author: Option<Arc<Author>>,
     pub context: SystemContext,
     pub hub: Hub,
-    /// Set in token auth mode, for the stream that authenticates itself.
-    pub stream_token: Option<String>,
+    /// Token auth mode: an actor named in a request must own the token.
+    pub token_mode: bool,
 }
 
 pub struct ApiError(pub StatusCode, pub String);
@@ -69,7 +70,38 @@ fn hex(length: usize) -> String {
     id
 }
 
+/// What the auth layer established. Absent only when it is not installed.
+pub(crate) type Caller = Option<Extension<Principal>>;
+
 impl Governance {
+    /// Refuse a request naming someone the token does not belong to.
+    pub(crate) fn acting(&self, caller: &Caller, name: &str) -> Result<(), ApiError> {
+        let allowed = match caller {
+            Some(Extension(principal)) => principal.may_act_as(name),
+            None => !self.token_mode,
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                format!("this token may not act as {name}"),
+            ))
+        }
+    }
+
+    /// For actions that name nobody: any one identified actor.
+    fn identified(&self, caller: &Caller) -> Result<(), ApiError> {
+        match caller {
+            Some(Extension(Principal::Actor(_) | Principal::Open)) => Ok(()),
+            None if !self.token_mode => Ok(()),
+            _ => Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "this needs a personal or service token",
+            )),
+        }
+    }
+
     fn require(
         &self,
         actor: &str,
@@ -185,8 +217,10 @@ impl Governance {
 
 async fn write_audit(
     State(g): State<Governance>,
+    caller: Caller,
     Json(record): Json<AuditRecord>,
 ) -> Reply<serde_json::Value> {
+    g.acting(&caller, &record.actor)?;
     g.store.audit_write(&record).await?;
     Ok(Json(json!({"status": "ok"})))
 }
@@ -215,8 +249,10 @@ struct Registration {
 async fn register_playbook(
     State(g): State<Governance>,
     Query(by): Query<Registration>,
+    caller: Caller,
     Json(playbook): Json<Playbook>,
 ) -> Reply<serde_json::Value> {
+    g.acting(&caller, &by.registered_by)?;
     let resource = format!("playbook:{}", playbook.id);
     g.require(
         &by.registered_by,
@@ -264,8 +300,10 @@ async fn rbac_check(
 
 async fn create_approval(
     State(g): State<Governance>,
+    caller: Caller,
     Json(request): Json<ApprovalRequest>,
 ) -> Reply<ApprovalRequest> {
+    g.acting(&caller, &request.requested_by)?;
     g.store.approval_put(&request).await?;
     Ok(Json(request))
 }
@@ -297,8 +335,10 @@ struct Decision {
 async fn decide(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Decision>,
 ) -> Reply<ApprovalRequest> {
+    g.acting(&caller, &body.decided_by)?;
     let request = find_approval(&g, &id).await?;
     // Only these: anything else used to be stored and read back as a timeout.
     let permission = match body.decision.as_str() {
@@ -349,8 +389,10 @@ struct Expiry {
 async fn expire(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Expiry>,
 ) -> Reply<ApprovalRequest> {
+    g.acting(&caller, &body.actor)?;
     let request = find_approval(&g, &id).await?;
     if body.actor != request.requested_by {
         return Err(forbidden("only the requester may expire a request"));
@@ -367,7 +409,8 @@ async fn expire(
     }
 }
 
-async fn reset_approvals(State(g): State<Governance>) -> Reply<serde_json::Value> {
+async fn reset_approvals(State(g): State<Governance>, caller: Caller) -> Reply<serde_json::Value> {
+    g.identified(&caller)?;
     g.store.approvals_clear().await?;
     Ok(Json(json!({"reset": true})))
 }
@@ -402,16 +445,20 @@ async fn set_mode(g: &Governance, id: &str, by: &str, mode: HitlMode) -> Reply<P
 async fn graduate(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Decider>,
 ) -> Reply<Playbook> {
+    g.acting(&caller, &body.decided_by)?;
     set_mode(&g, &id, &body.decided_by, HitlMode::Auto).await
 }
 
 async fn demote(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Decider>,
 ) -> Reply<Playbook> {
+    g.acting(&caller, &body.decided_by)?;
     set_mode(&g, &id, &body.decided_by, HitlMode::Hitl).await
 }
 
@@ -464,8 +511,10 @@ impl Governance {
 
 async fn propose(
     State(g): State<Governance>,
+    caller: Caller,
     Json(body): Json<ProposeRequest>,
 ) -> Reply<ProposedPlaybook> {
+    g.acting(&caller, &body.requested_by)?;
     g.may_propose(&body.requested_by)?;
     let drafted = match &g.author {
         Some(author) => {
@@ -528,20 +577,25 @@ async fn decide_proposal(
 async fn approve_proposed(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Decider>,
 ) -> Reply<ProposedPlaybook> {
+    g.acting(&caller, &body.decided_by)?;
     decide_proposal(&g, &id, &body.decided_by, ProposalStatus::Approved).await
 }
 
 async fn reject_proposed(
     State(g): State<Governance>,
     Path(id): Path<String>,
+    caller: Caller,
     Json(body): Json<Decider>,
 ) -> Reply<ProposedPlaybook> {
+    g.acting(&caller, &body.decided_by)?;
     decide_proposal(&g, &id, &body.decided_by, ProposalStatus::Rejected).await
 }
 
-async fn reset_proposed(State(g): State<Governance>) -> Reply<serde_json::Value> {
+async fn reset_proposed(State(g): State<Governance>, caller: Caller) -> Reply<serde_json::Value> {
+    g.identified(&caller)?;
     g.store.proposals_clear().await?;
     Ok(Json(json!({"reset": true})))
 }

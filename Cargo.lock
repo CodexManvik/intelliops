@@ -1708,7 +1708,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "subtle",
  "tokio",
  "tower",
  "tracing",
@@ -1771,7 +1770,6 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "subtle",
  "tokio",
  "tracing",
 ]

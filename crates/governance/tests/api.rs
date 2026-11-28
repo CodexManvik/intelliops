@@ -6,15 +6,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
 use axum::routing::post;
+use axum::{Extension, Router};
 use intelliops_governance::author::Author;
 use intelliops_governance::context::SystemContext;
 use intelliops_governance::rbac::{Policy, fnmatch};
 use intelliops_governance::{Governance, Hub};
 use intelliops_llm::ChatClient;
+use intelliops_service::Principal;
 use intelliops_store::Store;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -32,7 +33,7 @@ fn governance(author: Option<Author>) -> Governance {
         author: author.map(Arc::new),
         context: SystemContext(repo("config/system_context.yaml")),
         hub: Hub::default(),
-        stream_token: None,
+        token_mode: false,
     }
 }
 
@@ -187,4 +188,38 @@ async fn the_author_cannot_propose_an_unlisted_action_or_choose_trust() {
     assert_eq!(call(&app, "POST", &approve, by.clone()).await.0, 200);
     let reject = format!("/playbooks/proposed/{id}/reject");
     assert_eq!(call(&app, "POST", &reject, by).await.0, 409);
+}
+
+/// Governance as `caller`'s token would reach it in token mode.
+fn as_caller(governance: &Governance, caller: Principal) -> Router {
+    governance.clone().routes().layer(Extension(caller))
+}
+
+#[tokio::test]
+async fn nobody_can_decide_in_another_name() {
+    let mut governance = governance(None);
+    governance.token_mode = true;
+    let action = as_caller(&governance, Principal::Actor("action-service".to_string()));
+    let request = json!({"id": "appr-1", "situation_id": "sit-1",
+        "playbook_id": "restart-pod", "requested_by": "action-service"});
+    assert_eq!(call(&action, "POST", "/approvals", request).await.0, 200);
+
+    let body = json!({"decision": "approved", "decided_by": "oncall-alice"});
+    let path = "/approvals/appr-1/decide";
+    // The shared token, another actor's token, and no auth layer at all.
+    for caller in [
+        Principal::Client,
+        Principal::Actor("demo-operator".to_string()),
+    ] {
+        let app = as_caller(&governance, caller);
+        assert_eq!(call(&app, "POST", path, body.clone()).await.0, 403);
+    }
+    let bare = governance.clone().routes();
+    assert_eq!(call(&bare, "POST", path, body.clone()).await.0, 403);
+    let shared = as_caller(&governance, Principal::Client);
+    let reset = call(&shared, "POST", "/reset-approvals", Value::Null).await;
+    assert_eq!(reset.0, 403);
+
+    let alice = as_caller(&governance, Principal::Actor("oncall-alice".to_string()));
+    assert_eq!(call(&alice, "POST", path, body).await.0, 200);
 }

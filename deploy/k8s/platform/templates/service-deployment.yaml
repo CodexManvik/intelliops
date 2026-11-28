@@ -70,9 +70,20 @@ spec:
             # not the ConfigMap (issue #57).
             - secretRef:
                 name: {{ include "intelliops.postgresSecretName" $ }}
+            {{- if eq $.Values.env.AUTH_MODE "token" }}
+            - secretRef:
+                name: {{ $.Values.auth.existingSecret | default (printf "%s-auth" $.Release.Name) }}
+            {{- end }}
           env:
             - name: PORT
               value: {{ .port | quote }}
+            {{- if and (eq $.Values.env.AUTH_MODE "token") (or (eq .name "action") (eq .name "feedback")) }}
+            - name: INTELLIOPS_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.auth.existingSecret | default (printf "%s-auth" $.Release.Name) }}
+                  key: {{ .name }}-token
+            {{- end }}
             {{- if or $.Values.llm.apiKey $.Values.llm.apiKeySecretName }}
             {{- $secretName := $.Values.llm.apiKeySecretName | default (printf "%s-llm" $.Release.Name) }}
             {{- if eq .name "rca" }}

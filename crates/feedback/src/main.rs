@@ -131,7 +131,6 @@ fn flag(config: &Config, name: &str) -> bool {
 async fn run(config: Config) -> Result<(), Failure> {
     let bus = bus(&config)?;
     let store = store(&config).await?;
-    let token = config.get("auth_token", "");
     let closing = Loop {
         store: store.clone(),
         governance: Governance {
@@ -139,8 +138,7 @@ async fn run(config: Config) -> Result<(), Failure> {
                 .timeout(GOVERNANCE_TIMEOUT)
                 .build()?,
             url: config.get("governance_url", "http://governance:8000"),
-            token: (config.get("auth_mode", "off") == "token" && !token.is_empty())
-                .then_some(token),
+            token: config.service_token(),
         },
         min_successes: config.number("graduation_min_successes", 3)?,
         count_simulated: flag(&config, "graduation_count_simulated"),

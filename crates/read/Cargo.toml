@@ -17,7 +17,6 @@ intelliops-service = { path = "../service" }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-subtle.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
