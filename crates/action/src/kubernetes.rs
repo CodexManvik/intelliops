@@ -380,6 +380,10 @@ impl KubeHealth {
 }
 
 impl Health for KubeHealth {
+    fn measures(&self) -> bool {
+        true
+    }
+
     async fn check(&self, situation: &Situation, target: &RemediationTarget) -> bool {
         let deadline = Instant::now() + self.timeout;
         loop {

@@ -330,7 +330,7 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
             label="Success rate"
             value={Math.round(metrics.successRate * 100)}
             suffix="%"
-            sub={metrics.needsAttention > 0 ? `${metrics.needsAttention} escalated · needs a human` : "verified healthy after fix"}
+            sub={metrics.needsAttention > 0 ? `${metrics.needsAttention} escalated · needs a human` : "ended healthy after fix"}
             color="rgb(var(--sev-ok))"
           />
         </div>

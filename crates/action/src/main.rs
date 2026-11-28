@@ -66,6 +66,10 @@ enum Check {
 }
 
 impl Health for Check {
+    fn measures(&self) -> bool {
+        matches!(self, Self::Kube(_))
+    }
+
     async fn check(&self, situation: &Situation, target: &RemediationTarget) -> bool {
         match self {
             Self::Always => true,
@@ -127,6 +131,7 @@ fn untouched(
         mode: "none".to_string(),
         preflight: None,
         handling: Handling::Normal,
+        verified: false,
     }
 }
 

@@ -193,3 +193,14 @@ them, so a compromised service could use another's. Real identity (OIDC, signed
 claims) would be the next step. Deployments using token mode must add the new
 settings, or nobody can approve.
 
+## ADR-017: an outcome says whether health was measured
+Status: accepted (2026-11-29).
+Context: Without a health check (`HEALTH_CHECK_MODE=always`, the compose
+default) every remediation ends `healthy`, and the console reported that as
+"verified recovered" while the target was still broken.
+Decision: Outcomes carry `verified`, set only when the health check looked at the
+target. The console claims recovery only then, and otherwise says it was not
+verified.
+Consequences: `health_after` keeps its values, so metrics such as success rate
+still count assumed successes; the console words them as "ended healthy".
+

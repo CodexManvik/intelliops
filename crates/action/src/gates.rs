@@ -40,6 +40,11 @@ pub trait Health: Send + Sync {
         situation: &Situation,
         target: &RemediationTarget,
     ) -> impl Future<Output = bool> + Send;
+
+    /// Whether `check` looks at the target at all.
+    fn measures(&self) -> bool {
+        false
+    }
 }
 
 pub trait Rehearsal: Send + Sync {
@@ -213,6 +218,7 @@ fn outcome(
         mode: "dry_run".to_string(),
         preflight: None,
         handling: Handling::Normal,
+        verified: false,
     }
 }
 
@@ -321,19 +327,24 @@ pub async fn execute<G: Gate, R: Remediator, H: Health, S: Rehearsal>(
         audit(gate, situation, playbook, "execute-failed").await;
         return attempted(Failure, "execute-failed");
     }
+    // Everything from here on rests on the health check.
+    let judged = |mut outcome: RemediationOutcome| {
+        outcome.verified = health.measures();
+        outcome
+    };
     if health.check(situation, &plan.target).await {
         audit(gate, situation, playbook, "allow").await;
-        return attempted(Success, "healthy");
+        return judged(attempted(Success, "healthy"));
     }
     // Only report a rollback when something was actually undone.
     if plan.rollback_steps.is_empty() {
         audit(gate, situation, playbook, "unhealthy-no-rollback").await;
-        return attempted(Failure, "unhealthy:no-rollback");
+        return judged(attempted(Failure, "unhealthy:no-rollback"));
     }
     if !remediator.rollback(&plan).await {
         audit(gate, situation, playbook, "rollback-failed").await;
-        return attempted(Failure, "unhealthy:rollback-failed");
+        return judged(attempted(Failure, "unhealthy:rollback-failed"));
     }
     audit(gate, situation, playbook, "rolled-back").await;
-    attempted(RolledBack, "unhealthy:rolled-back")
+    judged(attempted(RolledBack, "unhealthy:rolled-back"))
 }

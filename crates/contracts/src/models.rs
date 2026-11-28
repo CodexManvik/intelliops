@@ -300,6 +300,10 @@ pub struct RemediationOutcome {
     pub preflight: Option<PreflightResult>,
     #[serde(default)]
     pub handling: Handling,
+    /// Whether `health_after` came from measuring the target. Without a health
+    /// check the pipeline assumes success, and nobody may call that verified.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

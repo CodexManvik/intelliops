@@ -56,6 +56,8 @@ pub struct OutcomeRow {
     service: String,
     hitl_mode: HitlMode,
     mode: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    verified: bool,
     handling: Handling,
     mttr_ms: Option<i64>,
 }
@@ -251,6 +253,11 @@ impl ReadModel {
                 "preflight": outcome.preflight,
                 "handling": outcome.handling,
             }));
+            if outcome.verified
+                && let Some(recorded) = card.outcome.as_mut()
+            {
+                recorded["verified"] = json!(true);
+            }
         }
         let card = self.cards.get(&outcome.situation_id);
         // A recurrence overwrites `first_seen`, so a replayed old outcome can
@@ -268,6 +275,7 @@ impl ReadModel {
             service: card.map_or_else(|| "unknown".to_string(), |c| c.service.clone()),
             hitl_mode: outcome.hitl_mode,
             mode: outcome.mode.clone(),
+            verified: outcome.verified,
             handling: outcome.handling,
             mttr_ms,
         };
