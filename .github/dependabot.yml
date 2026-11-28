@@ -9,6 +9,14 @@ updates:
   - package-ecosystem: npm
     directories: [/frontend, /meridian-ui]
     schedule: { interval: weekly }
+    # React and its types must move together or the build breaks.
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+    # Tailwind 4 needs a config migration, not a version bump.
+    ignore:
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /deploy
     schedule: { interval: weekly }

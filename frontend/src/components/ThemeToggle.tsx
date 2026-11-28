@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 import { motion } from "framer-motion";
 import { useTheme, type ThemePreference } from "../hooks/useTheme";
