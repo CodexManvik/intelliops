@@ -4,6 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use intelliops_bus::{Bus, BusError, ConsumerConfig};
+use intelliops_contracts::topics;
 use intelliops_store::{Store, StoreError, load_seed_playbooks};
 use serde::Serialize;
 
@@ -28,6 +29,11 @@ pub fn bus(config: &Config) -> Result<Bus, Failure> {
 }
 
 /// The `INTELLIOPS_BUS_*` delivery settings for one topic and group.
+///
+/// Unless told otherwise, everything that records an incident, a remediation or
+/// a training example is delivered at least once. Raw telemetry is not: the
+/// next scrape replaces a lost sample, and acknowledging each one costs
+/// throughput (ADR-015).
 pub fn consumer_config(
     config: &Config,
     topic: &str,
@@ -38,12 +44,16 @@ pub fn consumer_config(
     if !name.is_empty() {
         consumer.consumer = name;
     }
-    consumer.at_least_once = config.get("bus_delivery", "at_most_once") == "at_least_once";
-    if config.get("bus_dlq_mode", "off") == "on" {
+    consumer.at_least_once = match config.get("bus_delivery", "").as_str() {
+        "at_least_once" => true,
+        "at_most_once" => false,
+        _ => topic != topics::TELEMETRY_RAW,
+    };
+    if config.get("bus_dlq_mode", "on") == "on" {
         consumer.dlq_suffix = Some(config.get("bus_dlq_topic_suffix", ".dlq"));
     }
     consumer.max_delivery_attempts = config.number("bus_max_delivery_attempts", 5)?;
-    if config.get("bus_idempotency_mode", "off") != "off" {
+    if consumer.at_least_once && config.get("bus_idempotency_mode", "redis") != "off" {
         consumer.dedupe_seconds = Some(config.number("bus_idempotency_ttl_seconds", 86_400)?);
     }
     Ok(consumer)
@@ -88,5 +98,37 @@ pub async fn publish<T: Serialize + Sync>(bus: &Bus, topic: &str, model: &T) {
                 tokio::time::sleep(PUBLISH_BACKOFF).await;
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn settings(pairs: &[(&str, &str)], topic: &str) -> ConsumerConfig {
+        let config = Config::from_vars(
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string())),
+        );
+        consumer_config(&config, topic, "group").unwrap()
+    }
+
+    #[test]
+    fn incident_streams_are_at_least_once_and_telemetry_is_not() {
+        let incident = settings(&[], topics::SITUATIONS_DETECTED);
+        assert!(incident.at_least_once && incident.dedupe_seconds.is_some());
+        assert!(incident.dlq_suffix.is_some());
+        let telemetry = settings(&[], topics::TELEMETRY_RAW);
+        assert!(!telemetry.at_least_once && telemetry.dedupe_seconds.is_none());
+    }
+
+    #[test]
+    fn an_explicit_delivery_setting_applies_to_every_stream() {
+        let strict = [("INTELLIOPS_BUS_DELIVERY", "at_least_once")];
+        assert!(settings(&strict, topics::TELEMETRY_RAW).at_least_once);
+        let loose = [("INTELLIOPS_BUS_DELIVERY", "at_most_once")];
+        assert!(!settings(&loose, topics::SITUATIONS_DIAGNOSED).at_least_once);
     }
 }

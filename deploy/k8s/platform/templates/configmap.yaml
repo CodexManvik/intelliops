@@ -17,8 +17,7 @@ data:
   INTELLIOPS_LOG_FORMAT: {{ .Values.env.LOG_FORMAT | default (ternary "json" "text" .Values.observability.enabled) | quote }}
   INTELLIOPS_STORE_BACKEND: {{ .Values.env.STORE_BACKEND | quote }}
   INTELLIOPS_BUS_BACKEND: {{ .Values.env.BUS_BACKEND | quote }}
-  # Delivery durability (issue #53) + read-model cold start (#58). All default to
-  # the historical behaviour; flip them together for an at-least-once posture.
+  # Delivery durability (issue #53) and read-model cold start (#58).
   INTELLIOPS_BUS_DELIVERY: {{ .Values.env.BUS_DELIVERY | quote }}
   INTELLIOPS_BUS_DLQ_MODE: {{ .Values.env.BUS_DLQ_MODE | quote }}
   INTELLIOPS_BUS_IDEMPOTENCY_MODE: {{ .Values.env.BUS_IDEMPOTENCY_MODE | quote }}

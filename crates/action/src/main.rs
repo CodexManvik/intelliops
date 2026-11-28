@@ -376,7 +376,7 @@ async fn run(config: Config) -> Result<(), Failure> {
     let quiet_skip = config
         .get("quiet_skip_approval", "true")
         .eq_ignore_ascii_case("true");
-    let claim_seconds = if config.get("bus_idempotency_mode", "off") == "off" {
+    let claim_seconds = if config.get("bus_idempotency_mode", "redis") == "off" {
         None
     } else {
         Some(config.number("bus_idempotency_ttl_seconds", 86_400)?)

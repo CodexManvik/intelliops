@@ -54,10 +54,6 @@ env:
   # healthy queue_depth of 2.46 came out at z = 3.04.
   CORRELATION_ROBUST_WARMUP: "128"
   # Durable delivery + a console that survives a restart + per-service incidents.
-  BUS_DELIVERY: "at_least_once"
-  BUS_DLQ_MODE: "on"
-  BUS_IDEMPOTENCY_MODE: "redis"
-  READ_REBUILD_MODE: "replay"
   CORRELATION_GROUP_BY: "service"
   PROMETHEUS_QUERY: '{__name__=~"cpu_usage|memory_usage_mb|meridian_error_rate|latency_p99_ms|latency_p50_ms|queue_depth|db_pool_in_use|request_rate|service_up|tls_handshake_failures"}'
   # action + governance are separate pods in k8s → approvals must go over HTTP so
