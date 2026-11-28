@@ -42,55 +42,25 @@ IntelliOps service), so it's gated per-route instead: `/break` and `/fix`
 `/metrics` (scraped by Prometheus, unauthenticated), and `/work`
 (simulated app traffic) stay open.
 
-### The React console
+### Who is acting
 
-The operator console authenticates the same way. Under `AUTH_MODE=token`,
-set `VITE_AUTH_TOKEN` to the same value as `INTELLIOPS_AUTH_TOKEN`; the
-frontend attaches `Authorization: Bearer <VITE_AUTH_TOKEN>` on every call —
-the read/governance-read fetches (`/situations`, `/outcomes`, `/audit`,
-`/playbooks`, `/metrics`) as well as the approve/reject write. Because those
-reads are gated, `token` mode leaves **no public read surface**.
+The token decides, not the request body (ADR-016):
 
-Vite inlines `VITE_*` vars at build time, so the console token is baked into
-the client bundle. That makes it a **shared demo token, not a per-user
-secret** — anyone who can load the bundle has it. A real deployment would
-issue per-user tokens or front the console with an IdP; the shared token is a
-demo convenience, not the production auth model.
+| Token | Setting | May |
+|---|---|---|
+| Shared | `INTELLIOPS_AUTH_TOKEN` | read; act as nobody |
+| Personal | `INTELLIOPS_AUTH_ACTOR_TOKENS="oncall-alice=...,..."` | act as that name only |
+| Service | listed there too, and given to that service as `INTELLIOPS_SERVICE_TOKEN` | action and feedback calls to governance |
 
-### Compose: shared secret for token mode
+A request naming someone else is refused with 403. What the named actor may then do is still
+decided by `policies/rbac_policy.yaml`.
 
-When running in `AUTH_MODE=token`, every service that makes or receives
-authenticated HTTP calls must share the same `INTELLIOPS_AUTH_TOKEN`.
-In `deploy/docker-compose.yml`, add the following env vars to the services
-that talk to governance over REST:
+The console asks for a token at sign-in and keeps it in that browser tab. Live streams send it in
+the `Authorization` header, never in the URL.
 
-| Service | Why it needs the token |
-| --- | --- |
-| `governance` | Validates incoming tokens on all endpoints. |
-| `action` | `HttpGovernanceGate` calls `POST /rbac/check`, `POST /audit`, `POST /approvals`, `GET /approvals/{id}`. |
-| `feedback` | `_make_graduator` / `_make_demoter` call `POST /playbooks/{id}/graduate` and `/demote`. |
-| `rca` | Uses the shared factory; gated if exposed. |
-
-Example compose environment block (add to each service above):
-
-```yaml
-environment:
-  INTELLIOPS_AUTH_MODE: token
-  INTELLIOPS_AUTH_TOKEN: ${INTELLIOPS_AUTH_TOKEN:?Set a shared secret}
-```
-
-Then launch with:
-
-```bash
-INTELLIOPS_AUTH_TOKEN=my-secret docker compose -f deploy/docker-compose.yml up -d
-```
-
-### Not yet covered
-
-RBAC inside governance-service (who can approve what) is unrelated to this
-and already existed — this only gates network access to the HTTP surface.
-
----
+On compose, layer `deploy/docker-compose.auth.yml` (public demo values). On Kubernetes set
+`env.AUTH_MODE=token` and supply `auth.token`, `auth.serviceTokens.*` and `auth.operatorTokens.*`,
+or name your own Secret in `auth.existingSecret`.
 
 ## Delivery guarantees
 

@@ -366,10 +366,9 @@ async fn run(config: Config) -> Result<(), Failure> {
         _ => Sandbox::Off,
     };
 
-    let token = config.get("auth_token", "");
     let gate = HttpGate::new(
         &config.get("governance_url", "http://localhost:8005"),
-        (config.get("auth_mode", "off") == "token" && !token.is_empty()).then_some(token),
+        config.service_token(),
         seconds(&config, "hitl_poll_timeout_seconds", 30.0)?,
         seconds(&config, "hitl_poll_interval_seconds", 0.5)?,
     )?;

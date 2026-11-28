@@ -178,3 +178,18 @@ claims each execution, so a redelivery after a crash is reported as
 `interrupted:unknown` instead of running again.
 Consequences: Correlation holds its open window in memory, so samples in a
 window that has not closed are still lost if it crashes.
+
+## ADR-016: the token decides who is acting
+Status: accepted (2026-11-29). Issues #59 and #60.
+Context: The actor came from the request body, so anyone holding the one shared
+token could approve as anyone. The console had that token built in and put it in
+stream URLs.
+Decision: In token mode people and calling services have their own tokens, and a
+request may name only its token's owner. The shared token reads. The console
+takes a token at sign-in, keeps it for the tab, and reads streams with a header.
+With auth off behaviour is unchanged: that mode is for development only.
+Consequences: Tokens are static and every service holds the list that verifies
+them, so a compromised service could use another's. Real identity (OIDC, signed
+claims) would be the next step. Deployments using token mode must add the new
+settings, or nobody can approve.
+

@@ -58,8 +58,6 @@ async fn run(config: Config) -> Result<(), Failure> {
     let policy = Policy::load(&PathBuf::from(
         config.get("rbac_policy_path", "policies/rbac_policy.yaml"),
     ))?;
-    let token_mode = config.get("auth_mode", "off") == "token";
-    let configured = config.get("auth_token", "");
     let governance = Governance {
         store: store.clone(),
         policy: Arc::new(policy),
@@ -68,24 +66,13 @@ async fn run(config: Config) -> Result<(), Failure> {
             config.get("system_context_path", "config/system_context.yaml"),
         )),
         hub: Hub::default(),
-        // No configured token must mean nobody gets in, not everybody.
-        stream_token: token_mode.then(|| {
-            if configured.is_empty() {
-                uuid::Uuid::new_v4().to_string()
-            } else {
-                configured
-            }
-        }),
+        token_mode: config.get("auth_mode", "off") == "token",
     };
 
     let outcomes = consumer_config(&config, topics::REMEDIATION_OUTCOMES, "governance")?;
     tokio::spawn(remember(store.clone(), bus.consumer(outcomes)?));
 
-    let service = Service::new("governance-service", config, bus)
-        .with_database(store)
-        .with_open_paths(|method, path| {
-            method == "GET" && path.starts_with("/agent-runs/") && path.ends_with("/stream")
-        });
+    let service = Service::new("governance-service", config, bus).with_database(store);
     serve(app(Arc::new(service), governance.routes()), port()).await?;
     Ok(())
 }

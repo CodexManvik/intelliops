@@ -6,20 +6,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use futures_util::stream::{self, Stream};
 use intelliops_contracts::{Timestamp, TraceStep, TraceStepKind};
 use intelliops_store::Store;
-use serde::Deserialize;
 use serde_json::json;
-use subtle::ConstantTimeEq;
 use tokio::sync::broadcast::{self, error::RecvError};
 use uuid::Uuid;
 
-use crate::api::{ApiError, Governance, ProposeRequest};
+use crate::api::{ApiError, Caller, Governance, ProposeRequest};
 use crate::author::{Trace, TraceSink};
 
 const KEEPALIVE: Duration = Duration::from_secs(15);
@@ -123,8 +121,10 @@ async fn run(g: Governance, run_id: String, request: ProposeRequest) {
 
 pub(crate) async fn draft_in_background(
     State(g): State<Governance>,
+    caller: Caller,
     Json(request): Json<ProposeRequest>,
 ) -> Result<Response, ApiError> {
+    g.acting(&caller, &request.requested_by)?;
     g.may_propose(&request.requested_by)?;
     let mut run_id = format!("run-{}", Uuid::new_v4().simple());
     run_id.truncate(12);
@@ -181,22 +181,10 @@ fn follow(state: Follow) -> impl Stream<Item = Result<Event, Infallible>> {
     })
 }
 
-#[derive(Deserialize)]
-pub(crate) struct StreamQuery {
-    token: Option<String>,
-}
-
 pub(crate) async fn stream_run(
     State(g): State<Governance>,
     Path(run_id): Path<String>,
-    Query(query): Query<StreamQuery>,
 ) -> Response {
-    if let Some(expected) = &g.stream_token {
-        let given = query.token.unwrap_or_default();
-        if !bool::from(given.as_bytes().ct_eq(expected.as_bytes())) {
-            return ApiError(StatusCode::UNAUTHORIZED, "Unauthorized".to_string()).into_response();
-        }
-    }
     // Subscribe before reading the store, or a step published in between is in
     // neither.
     let live = g.hub.subscribe(&run_id);

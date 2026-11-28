@@ -141,15 +141,7 @@ async fn run(config: Config) -> Result<(), Failure> {
         }
     }
 
-    let token = (config.get("auth_mode", "off") == "token")
-        .then(|| config.get("auth_token", ""))
-        .filter(|t| !t.is_empty());
-    // In token mode with no token configured, the stream must stay closed.
-    let token = match (config.get("auth_mode", "off").as_str(), token) {
-        ("token", None) => Some(uuid_like()),
-        (_, token) => token,
-    };
-    let read = Read::new(model, Peers::new(config.clone())?, token);
+    let read = Read::new(model, Peers::new(config.clone())?);
 
     // A projection must see every event again on replay, so no dedupe.
     let consumer = |topic: &str| -> Result<Consumer, Failure> {
@@ -182,16 +174,7 @@ async fn run(config: Config) -> Result<(), Failure> {
         |m, _: Situation| m.apply_suppressed(),
     ));
 
-    let service = Service::new("read-service", config, bus)
-        .with_open_paths(|method, path| method == "GET" && path == "/stream");
+    let service = Service::new("read-service", config, bus);
     serve(app(Arc::new(service), read.routes()), port()).await?;
     Ok(())
-}
-
-/// An unguessable placeholder that no client can know.
-fn uuid_like() -> String {
-    use std::hash::{BuildHasher, Hasher, RandomState};
-    (0..4)
-        .map(|_| format!("{:016x}", RandomState::new().build_hasher().finish()))
-        .collect()
 }

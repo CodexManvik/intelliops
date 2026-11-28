@@ -1,11 +1,13 @@
 //! What every service shares.
 
+mod auth;
 mod config;
 mod entry;
 mod http;
 mod platform;
 mod run;
 
+pub use auth::Principal;
 pub use config::Config;
 pub use entry::{Failure, start};
 pub use http::{Service, app};

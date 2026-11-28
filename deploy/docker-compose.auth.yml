@@ -1,19 +1,22 @@
 # deploy/docker-compose.auth.yml
-# Demo override: turn edge auth ON (AUTH_MODE=token) across all app services with
-# a shared token. Layer it on the base stack for the "production-credible, auth-on"
-# demo (see docs/DEMO.md):
+# Turns token auth on. Layer it on the base stack:
 #
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.auth.yml up
 #
-# Compose merges the `environment` maps across override files (unlike the YAML
-# `<<: *service` anchor merge), so these keys are ADDED to each service's existing
-# environment rather than replacing it. The frontend must send the same token via
-# VITE_AUTH_TOKEN (see frontend/.env.example).
+# The token decides who is acting (ADR-016):
+#   - the shared token reads, and cannot act as anyone
+#   - a personal token approves as that person; sign in to the console with it
+#   - action and feedback each present their own token to governance
 #
-# The token here is a demo secret, not a production credential.
+# Every value here is a public demo value. Replace them all anywhere that matters.
 x-auth: &auth
   INTELLIOPS_AUTH_MODE: token
   INTELLIOPS_AUTH_TOKEN: intelliops-demo-token
+  INTELLIOPS_AUTH_ACTOR_TOKENS: >-
+    demo-operator=demo-operator-token,
+    oncall-alice=oncall-alice-token,
+    action-service=demo-action-token,
+    feedback-service=demo-feedback-token
 
 services:
   ingestion:
@@ -23,10 +26,14 @@ services:
   rca:
     environment: *auth
   action:
-    environment: *auth
+    environment:
+      <<: *auth
+      INTELLIOPS_SERVICE_TOKEN: demo-action-token
   governance:
     environment: *auth
   feedback:
-    environment: *auth
+    environment:
+      <<: *auth
+      INTELLIOPS_SERVICE_TOKEN: demo-feedback-token
   read:
     environment: *auth

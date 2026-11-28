@@ -8,7 +8,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use intelliops_bus::Bus;
 use intelliops_store::Store;
 use prometheus_client::encoding::{EncodeLabelSet, text::encode};
@@ -17,10 +17,10 @@ use prometheus_client::metrics::family::Family;
 use prometheus_client::metrics::histogram::Histogram;
 use prometheus_client::registry::Registry;
 use serde_json::{Map, Value, json};
-use subtle::ConstantTimeEq;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 
-use crate::Config;
+use crate::auth::Tokens;
+use crate::{Config, Principal};
 
 /// Probes and the scrape are open in every auth mode.
 const PROBE_PATHS: [&str; 3] = ["/health", "/ready", "/_metrics"];
@@ -64,7 +64,7 @@ pub struct Service {
     config: Config,
     bus: Bus,
     database: Option<Store>,
-    open: Option<fn(&str, &str) -> bool>,
+    tokens: Tokens,
     registry: Registry,
     requests: Family<Handled, Counter>,
     duration: Family<Route, Histogram>,
@@ -90,10 +90,10 @@ impl Service {
         );
         Self {
             name,
+            tokens: Tokens::from_config(&config),
             config,
             bus,
             database: None,
-            open: None,
             registry,
             requests,
             duration,
@@ -107,18 +107,7 @@ impl Service {
         self
     }
 
-    /// `(method, path)` pairs that authenticate themselves or are internal.
-    #[must_use]
-    pub fn with_open_paths(mut self, open: fn(&str, &str) -> bool) -> Self {
-        self.open = Some(open);
-        self
-    }
-
-    fn authorized(&self, request: &Request) -> bool {
-        if self.config.get("auth_mode", "off") != "token" {
-            return true;
-        }
-        let expected = self.config.get("auth_token", "");
+    fn identify(&self, request: &Request) -> Option<Principal> {
         let given = request
             .headers()
             .get(header::AUTHORIZATION)
@@ -126,7 +115,7 @@ impl Service {
             .and_then(|value| value.strip_prefix("Bearer "))
             .unwrap_or("")
             .trim();
-        !expected.is_empty() && bool::from(given.as_bytes().ct_eq(expected.as_bytes()))
+        self.tokens.identify(given)
     }
 }
 
@@ -137,6 +126,7 @@ pub fn app(service: Arc<Service>, routes: Router) -> Router {
         .route("/ready", get(ready))
         .route("/_metrics", get(metrics))
         .route("/config/posture", get(posture))
+        .route("/whoami", get(whoami))
         .with_state(service.clone());
     let origins: Vec<HeaderValue> = service
         .config
@@ -161,22 +151,31 @@ pub fn app(service: Arc<Service>, routes: Router) -> Router {
         )
 }
 
-async fn auth(State(service): State<Arc<Service>>, request: Request, next: Next) -> Response {
-    let open = request.method() == Method::OPTIONS
-        || PROBE_PATHS.contains(&request.uri().path())
-        || service
-            .open
-            .is_some_and(|open| open(request.method().as_str(), request.uri().path()))
-        || service.authorized(&request);
-    if open {
-        next.run(request).await
-    } else {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"detail": "Unauthorized"})),
-        )
-            .into_response()
+async fn auth(State(service): State<Arc<Service>>, mut request: Request, next: Next) -> Response {
+    let open = request.method() == Method::OPTIONS || PROBE_PATHS.contains(&request.uri().path());
+    match service.identify(&request) {
+        Some(principal) => {
+            request.extensions_mut().insert(principal);
+        }
+        None if open => {}
+        None => {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"detail": "Unauthorized"})),
+            )
+                .into_response();
+        }
     }
+    next.run(request).await
+}
+
+/// Who the presented token belongs to, so a client need not be told.
+async fn whoami(Extension(principal): Extension<Principal>) -> Json<Value> {
+    let actor = match principal {
+        Principal::Actor(actor) => Some(actor),
+        Principal::Open | Principal::Client => None,
+    };
+    Json(json!({"actor": actor}))
 }
 
 async fn record(State(service): State<Arc<Service>>, request: Request, next: Next) -> Response {

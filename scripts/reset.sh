@@ -5,7 +5,7 @@
 # preserved (durable compliance/learning record).
 #
 # Under AUTH_MODE=token the reset endpoints are gated like everything else — set
-# AUTH_TOKEN to the shared token and it is sent as a bearer header.
+# AUTH_TOKEN to a personal token (the shared one cannot clear approvals).
 set -euo pipefail
 
 DEMO=${DEMO_URL:-http://localhost:8080}

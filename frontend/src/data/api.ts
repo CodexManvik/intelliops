@@ -12,22 +12,20 @@ import type {
   SystemInfo,
   TraceStep,
 } from "./types";
+import { authHeaders, refused, signedInActor } from "./auth";
+import { openEvents } from "./stream";
 
 const READ = import.meta.env.VITE_READ_URL ?? "http://localhost:8007";
 const GOV = import.meta.env.VITE_GOV_URL ?? "http://localhost:8005";
 const CORR = import.meta.env.VITE_CORR_URL ?? "http://localhost:8002";
 const RCA = import.meta.env.VITE_RCA_URL ?? "http://localhost:8003";
 
-const AUTH_TOKEN = import.meta.env.VITE_AUTH_TOKEN ?? "";
-
-export const OPERATOR_NAME = import.meta.env.VITE_OPERATOR_NAME || "demo-operator";
-
-function authHeaders(base: Record<string, string> = {}): Record<string, string> {
-  return AUTH_TOKEN ? { ...base, Authorization: `Bearer ${AUTH_TOKEN}` } : base;
-}
+export const OPERATOR_NAME =
+  signedInActor() || import.meta.env.VITE_OPERATOR_NAME || "demo-operator";
 
 async function getJSON<T>(url: string): Promise<T> {
   const r = await fetch(url, { headers: authHeaders() });
+  refused(r.status);
   if (!r.ok) throw new Error(`${url} → ${r.status}`);
   return (await r.json()) as T;
 }
@@ -38,6 +36,7 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
     headers: authHeaders({ "content-type": "application/json" }),
     body: JSON.stringify(body),
   });
+  refused(r.status);
   if (!r.ok) throw new Error(`${url} → ${r.status}`);
   return (await r.json()) as T;
 }
@@ -66,6 +65,7 @@ export async function decideApproval(
     headers: authHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({ decision, decided_by: decidedBy }),
   });
+  refused(r.status);
   if (!r.ok) throw new Error(`decide → ${r.status}`);
 }
 
@@ -103,8 +103,7 @@ function streamUrl(path: string): URL {
 
 export function openStream(): EventSource {
   const url = streamUrl(`${READ}/stream`);
-  if (AUTH_TOKEN) url.searchParams.set("token", AUTH_TOKEN);
-  return new EventSource(url.toString()); // no withCredentials — conflicts with wildcard CORS
+  return openEvents(url.toString(), authHeaders());
 }
 
 /* ---------------------------------------------------------------------------
@@ -125,6 +124,5 @@ export const loadAgentRun = (runId: string) =>
 
 export function openAgentRunStream(runId: string): EventSource {
   const url = streamUrl(`${GOV}/agent-runs/${runId}/stream`);
-  if (AUTH_TOKEN) url.searchParams.set("token", AUTH_TOKEN);
-  return new EventSource(url.toString()); // no withCredentials — conflicts with wildcard CORS
+  return openEvents(url.toString(), authHeaders());
 }
