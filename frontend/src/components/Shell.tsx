@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Circuitry, ListChecks, SquaresFour, ShieldCheck, Waveform } from "@phosphor-icons/react";
