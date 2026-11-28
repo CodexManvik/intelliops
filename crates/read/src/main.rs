@@ -131,7 +131,7 @@ async fn run(config: Config) -> Result<(), Failure> {
         config.number("read_situations_max", 50)?,
     );
     let mut model = empty.clone();
-    if config.get("read_rebuild_mode", "off") == "replay" {
+    if config.get("read_rebuild_mode", "replay") == "replay" {
         let window = config.number("read_rebuild_window_seconds", 3600.0)?;
         let limit = config.number("read_rebuild_max_entries", 20_000)?;
         match rebuild(&bus, empty, window, limit).await {

@@ -36,7 +36,7 @@ const POSTURE: [(&str, &str); 11] = [
     ("health_check_mode", "always"),
     ("sandbox_mode", "off"),
     ("runbook_selector_mode", "off"),
-    ("bus_delivery", "at_most_once"),
+    ("bus_delivery", "per_stream"),
     ("correlation_group_by", "window"),
 ];
 

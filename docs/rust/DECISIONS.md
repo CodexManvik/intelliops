@@ -164,3 +164,17 @@ Decision: Only deploys of services in the incident are sent. The ranking rules
 already worked this way.
 Consequences: A deploy of an upstream service is not mentioned either; adding
 that needs a service topology.
+
+## ADR-015: incident streams are delivered at least once by default
+Status: accepted (2026-11-29). Issues #53 and #58.
+Context: The options for at-least-once delivery, a dead-letter stream,
+de-duplication and rebuilding the read model existed but were off, so a crash
+could drop an incident or a remediation outcome, and a restarted console was
+empty.
+Decision: On by default for every stream except `telemetry.raw`. A lost sample
+is replaced by the next scrape, and per-message acknowledgement would cost the
+ingest rate. `INTELLIOPS_BUS_DELIVERY` still forces one mode everywhere. Action
+claims each execution, so a redelivery after a crash is reported as
+`interrupted:unknown` instead of running again.
+Consequences: Correlation holds its open window in memory, so samples in a
+window that has not closed are still lost if it crashes.

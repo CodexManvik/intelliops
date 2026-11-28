@@ -51,10 +51,10 @@ env:
   BUS_BACKEND: redis
   # Durability posture. at_least_once needs a STABLE consumer name per consumer and
   # replicas:1 (see ADR-033); the chart pins replicas:1, so it is safe to flip.
-  BUS_DELIVERY: "at_most_once"      # at_least_once in values-live
-  BUS_DLQ_MODE: "off"               # on in values-live (park poison payloads)
-  BUS_IDEMPOTENCY_MODE: "off"       # redis in values-live (makes redelivery safe)
-  READ_REBUILD_MODE: "off"          # replay in values-live (console survives a restart)
+  BUS_DELIVERY: ""      # empty: at least once, except raw telemetry
+  BUS_DLQ_MODE: "on"      # park messages that cannot be handled
+  BUS_IDEMPOTENCY_MODE: "redis"      # makes redelivery safe
+  READ_REBUILD_MODE: "replay"      # the console survives a restart
   CORRELATION_GROUP_BY: "window"    # service in values-live (concurrent faults stay apart)
   CORRELATOR_KIND: "river"          # robust in values-live (seasonal baselines)
   DETECTION_POLICY: "off"           # on in values-live (Phase 2)
@@ -151,6 +151,11 @@ console:
   repository: "intelliops-console"
   nodePort: 30080
 readNodePort: 30007      # NodePort for the read service (browser reaches SSE/REST)
+
+# Refuse traffic into the release's pods from anywhere else, except the
+# published NodePorts (templates/networkpolicy.yaml).
+networkPolicy:
+  enabled: true
 
 redis:
   image: redis:7
