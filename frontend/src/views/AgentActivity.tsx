@@ -143,13 +143,13 @@ function TraceRow({ step }: { step: TraceStep }) {
                 <>
                   {step.arguments && Object.keys(step.arguments).length > 0 && (
                     <div>
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Arguments</span>
+                      <span className="text-2xs font-medium text-ink-3">Arguments</span>
                       <JsonBlock value={step.arguments} />
                     </div>
                   )}
                   {step.result_summary && (
                     <div className="mt-2.5">
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Result</span>
+                      <span className="text-2xs font-medium text-ink-3">Result</span>
                       <p className="mt-1.5 text-2xs leading-relaxed text-ink-2">{step.result_summary}</p>
                     </div>
                   )}
@@ -164,7 +164,7 @@ function TraceRow({ step }: { step: TraceStep }) {
                 <>
                   {Array.isArray(step.detail?.actions) && (step.detail!.actions as unknown[]).length > 0 && (
                     <div>
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Actions</span>
+                      <span className="text-2xs font-medium text-ink-3">Actions</span>
                       <ul className="mt-1.5 space-y-0.5">
                         {(step.detail!.actions as unknown[]).map((a, i) => (
                           <li key={i} className="font-mono text-2xs text-ink-2">
@@ -176,13 +176,13 @@ function TraceRow({ step }: { step: TraceStep }) {
                   )}
                   {typeof step.detail?.rationale === "string" && (
                     <div className="mt-2.5">
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Rationale</span>
+                      <span className="text-2xs font-medium text-ink-3">Rationale</span>
                       <p className="mt-1.5 text-2xs leading-relaxed text-ink-2">{step.detail.rationale as string}</p>
                     </div>
                   )}
                   {Array.isArray(step.detail?.cited_facts) && (step.detail!.cited_facts as unknown[]).length > 0 && (
                     <div className="mt-2.5">
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Cited facts</span>
+                      <span className="text-2xs font-medium text-ink-3">Cited facts</span>
                       <ul className="mt-1.5 space-y-0.5">
                         {(step.detail!.cited_facts as unknown[]).map((f, i) => (
                           <li key={i} className="font-mono text-2xs text-ink-3">• {typeof f === "string" ? f : JSON.stringify(f)}</li>
@@ -333,7 +333,7 @@ export function AgentActivity({
         {/* run feed */}
         <div className="lg:col-span-4">
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Recent runs</span>
+            <span className="text-2xs font-medium text-ink-3">Recent runs</span>
             <span className="font-mono text-2xs text-ink-3">{runs.length}</span>
           </div>
           <div className="space-y-2.5">

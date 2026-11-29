@@ -30,17 +30,27 @@ export const loadPlaybooks = LIVE ? api.loadPlaybooks : async () => mock.playboo
 export const loadMetrics = LIVE ? api.loadMetrics : async () => mock.metrics;
 // No mock history: a fabricated graph is exactly what this replaced. In mock
 // mode the chart shows its honest "no data" state instead.
+/* Example series for demo mode: three services, one of which breaches near the
+   end, the same every time. */
+function demoHistory(metric: string): MetricHistory {
+  const step = 15;
+  const end = Math.floor(Date.now() / 1000);
+  const base: Record<string, number> = { cpu_usage: 34, memory_usage_mb: 410, latency_p99_ms: 220, meridian_error_rate: 0.006, queue_depth: 40, service_up: 1 };
+  const level = base[metric] ?? 40;
+  const series = ["checkout-api", "payments", "search"].map((service, s) => ({
+    service,
+    points: Array.from({ length: 60 }, (_, i): [number, number] => {
+      const wave = Math.sin(i / 5 + s * 2) * 0.07 + Math.sin(i / 2.1 + s) * 0.035;
+      const breach = metric === "service_up" ? 0 : s === 0 && i > 42 ? Math.min(1, (i - 42) / 8) * 1.4 : 0;
+      return [end - (59 - i) * step, Number((metric === "service_up" ? 1 : level * (1 + s * 0.12 + wave + breach)).toFixed(4))];
+    }),
+  }));
+  return { metric, available: true, start: end - 59 * step, end, step_seconds: step, series };
+}
+
 export const loadMetricHistory = LIVE
   ? api.loadMetricHistory
-  : async (metric: string): Promise<MetricHistory> => ({
-      metric,
-      available: false,
-      reason: "mock mode - no metric history",
-      start: 0,
-      end: 0,
-      step_seconds: 0,
-      series: [],
-    });
+  : async (metric: string): Promise<MetricHistory> => demoHistory(metric);
 export const decideApproval = LIVE
   ? api.decideApproval
   : async () => {

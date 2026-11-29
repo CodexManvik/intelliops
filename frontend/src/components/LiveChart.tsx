@@ -129,7 +129,7 @@ export function LiveChart({
         className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-strong"
         style={{ height }}
       >
-        <span className="font-mono text-2xs uppercase tracking-[0.14em] text-ink-3">no data</span>
+        <span className="font-mono text-2xs text-ink-3">no data</span>
         {!compact && (
           <span className="font-mono text-2xs text-ink-4">
             {history.reason ?? `no samples for ${history.metric}`}

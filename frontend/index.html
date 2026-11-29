@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>IntelliOps CoE — Control Plane</title>
+    <title>IntelliOps console</title>
     <meta name="description" content="Internal operator console for IntelliOps CoE — live incidents, governance, and the loop that learns." />
     <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
@@ -15,12 +15,14 @@
       (function () {
         try {
           var p = localStorage.getItem("intelliops.theme");
-          if (p !== "light" && p !== "dark") {
+          if (p === "system") {
             p = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          } else if (p !== "dark") {
+            p = "light";
           }
           document.documentElement.setAttribute("data-theme", p);
         } catch (e) {
-          document.documentElement.setAttribute("data-theme", "dark");
+          document.documentElement.setAttribute("data-theme", "light");
         }
       })();
     </script>

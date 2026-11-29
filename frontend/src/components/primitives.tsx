@@ -30,8 +30,8 @@ export function Bezel({
   return (
     <div className={className}>
       <div
-        className={`rounded-xl border bg-ground-raised shadow-lift ${
-          glow ? "border-signal/45 shadow-glow" : "border-line-strong"
+        className={`rounded-lg border bg-ground-raised shadow-[0_1px_2px_rgb(16_24_40/0.06)] ${
+          glow ? "border-signal/50" : "border-line"
         } ${coreClassName}`}
       >
         {children}
@@ -74,9 +74,9 @@ export function PageHead({
 --------------------------------------------------------------------------- */
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-signal/20 bg-signal/[0.10] px-3 py-1 text-2xs font-medium uppercase tracking-[0.2em] text-signal">
+    <h2 className="text-[15px] font-semibold text-ink">
       {children}
-    </span>
+    </h2>
   );
 }
 
@@ -100,10 +100,10 @@ export function CTA({
   disabled?: boolean;
 }) {
   const base =
-    "group inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors duration-200 active:translate-y-px disabled:opacity-40 disabled:active:translate-y-0";
+    "group inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-[13px] font-medium transition-colors duration-200 active:translate-y-px disabled:opacity-40 disabled:active:translate-y-0";
   const skin =
     variant === "primary"
-      ? "bg-ink text-ground hover:bg-white"
+      ? "bg-signal text-ground-raised hover:bg-signal-dim"
       : "border border-line-strong text-ink-2 hover:border-ink-4 hover:text-ink";
   return (
     <button className={`${base} ${skin}`} onClick={onClick} disabled={disabled}>
@@ -130,7 +130,7 @@ const sevSkin: Record<Severity, string> = {
 };
 export function SevChip({ sev }: { sev: Severity }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium uppercase tracking-wider ${sevSkin[sev]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-medium ${sevSkin[sev]}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {sev}
     </span>

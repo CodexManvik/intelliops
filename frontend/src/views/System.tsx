@@ -96,7 +96,7 @@ function llmBadge(llm: SystemInfo["llm"]) {
 function StateRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5">
-      <span className="w-32 text-2xs font-medium uppercase tracking-[0.1em] text-ink-3">{label}</span>
+      <span className="w-32 text-2xs font-medium text-ink-3">{label}</span>
       <span className="font-mono text-2xs text-ink">{value}</span>
     </div>
   );
@@ -185,7 +185,7 @@ export function System() {
         <Bezel coreClassName="p-6">
           <div className="mb-4 flex items-center gap-2">
             <Gauge size={16} weight="light" className="text-ink-2" />
-            <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">System state · GET /system</span>
+            <span className="text-2xs font-medium text-ink-3">System state · GET /system</span>
           </div>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <StateRow label="Correlator" value={sys.correlator_kind} />
@@ -204,7 +204,7 @@ export function System() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Gauge size={16} weight="light" className="text-ink-2" />
-              <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+              <span className="text-2xs font-medium text-ink-3">
                 Learned baselines · {baseline.correlator_kind} · {baseline.statistic ?? "mean/stddev"} · GET /baseline
               </span>
             </div>
@@ -221,14 +221,14 @@ export function System() {
               <table className="w-full border-collapse font-mono text-2xs">
                 <thead>
                   <tr className="text-left text-ink-3">
-                    <th className="pb-2 pr-4 font-medium uppercase tracking-[0.1em]">Metric</th>
-                    <th className="pb-2 pr-4 font-medium uppercase tracking-[0.1em]">
+                    <th className="pb-2 pr-4 font-medium ">Metric</th>
+                    <th className="pb-2 pr-4 font-medium ">
                       {baseline.statistic === "median/MAD" ? "Median" : "Mean"}
                     </th>
-                    <th className="pb-2 pr-4 font-medium uppercase tracking-[0.1em]">
+                    <th className="pb-2 pr-4 font-medium ">
                       {baseline.statistic === "median/MAD" ? "MAD · sigma" : "Std dev"}
                     </th>
-                    <th className="pb-2 font-medium uppercase tracking-[0.1em]">Samples</th>
+                    <th className="pb-2 font-medium ">Samples</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -260,7 +260,7 @@ export function System() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Plugs size={16} weight="light" className="text-ink-2" />
-              <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+              <span className="text-2xs font-medium text-ink-3">
                 LLM settings · GET/POST /config/llm
               </span>
             </div>
@@ -271,7 +271,7 @@ export function System() {
           </div>
 
           <label className="mb-3 block">
-            <span className="mb-1.5 block text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+            <span className="mb-1.5 block text-2xs font-medium text-ink-3">
               Provider
             </span>
             <select
@@ -289,7 +289,7 @@ export function System() {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <label className="block">
-              <span className="mb-1.5 block text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+              <span className="mb-1.5 block text-2xs font-medium text-ink-3">
                 Endpoint (base URL)
               </span>
               <input
@@ -303,7 +303,7 @@ export function System() {
 
             {preset.needsKey ? (
               <label className="block">
-                <span className="mb-1.5 flex items-center gap-1 text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+                <span className="mb-1.5 flex items-center gap-1 text-2xs font-medium text-ink-3">
                   <Key size={11} weight="light" /> API key
                 </span>
                 <input
@@ -317,7 +317,7 @@ export function System() {
               </label>
             ) : (
               <div className="flex flex-col justify-end">
-                <span className="mb-1.5 flex items-center gap-1 text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+                <span className="mb-1.5 flex items-center gap-1 text-2xs font-medium text-ink-3">
                   <Key size={11} weight="light" /> API key
                 </span>
                 <div className="rounded-xl border border-dashed border-line-strong bg-surface px-3 py-2 font-mono text-2xs text-ink-3">
@@ -327,7 +327,7 @@ export function System() {
             )}
 
             <label className="block">
-              <span className="mb-1.5 block text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+              <span className="mb-1.5 block text-2xs font-medium text-ink-3">
                 Model
               </span>
               <input
