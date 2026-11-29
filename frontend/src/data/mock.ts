@@ -172,6 +172,7 @@ export const situations: Situation[] = [
     outcome: {
       result: "success",
       health_after: "healthy",
+      verified: true,
       mode: "k8s",
       steps: ["restart"],
       preflight: { passed: true, detail: "sandbox: clone healthy in 7s", mode: "k8s" },
@@ -248,12 +249,12 @@ export const situations: Situation[] = [
 // metric was still anomalous after the fix → rolled back (fail-safe).
 export const outcomes: OutcomeRow[] = [
   { situation_id: "sit-e5c02b77", playbook_id: "", result: "escalated", reason: "escalated:no-diagnosis", ts: mins(11), service: "reporting" },
-  { situation_id: "sit-b7e4a190", playbook_id: "restart-pod", result: "success", reason: "healthy", ts: mins(21), service: "payments" },
-  { situation_id: "sit-a1f0c3d2", playbook_id: "restart-pod", result: "success", reason: "healthy", ts: mins(38), service: "checkout-api" },
+  { situation_id: "sit-b7e4a190", playbook_id: "restart-pod", result: "success", reason: "healthy", verified: true, ts: mins(21), service: "payments" },
+  { situation_id: "sit-a1f0c3d2", playbook_id: "restart-pod", result: "success", reason: "healthy", verified: true, ts: mins(38), service: "checkout-api" },
   { situation_id: "sit-77a0f2e1", playbook_id: "scale-service", result: "rolled_back", reason: "unhealthy:rolled-back", ts: mins(74), service: "search" },
   { situation_id: "sit-2b44c9d0", playbook_id: "restart-pod", result: "failure", reason: "denied:rbac", ts: mins(96), service: "auth" },
-  { situation_id: "sit-91e7bb3c", playbook_id: "scale-service", result: "success", reason: "healthy", ts: mins(120), service: "search" },
-  { situation_id: "sit-6cd8a4f2", playbook_id: "restart-pod", result: "success", reason: "healthy", ts: mins(140), service: "web" },
+  { situation_id: "sit-91e7bb3c", playbook_id: "scale-service", result: "success", reason: "healthy", verified: true, ts: mins(120), service: "search" },
+  { situation_id: "sit-6cd8a4f2", playbook_id: "restart-pod", result: "success", reason: "healthy", verified: true, ts: mins(140), service: "web" },
   { situation_id: "sit-2b44c9d0", playbook_id: "rollback-deploy", result: "failure", reason: "aborted:timeout", ts: mins(165), service: "web" },
 ];
 

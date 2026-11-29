@@ -86,7 +86,7 @@ const METRIC_DOCS: Record<string, { title: string; formula: string; meaning: str
   },
   success: {
     title: "Success rate",
-    meaning: "Share of remediations that verified healthy afterward.",
+    meaning: "Share of remediations that ended healthy. A dry run is assumed healthy, not measured.",
     formula: "successful outcomes ÷ attempted remediations (escalations excluded)",
   },
 };
@@ -321,7 +321,7 @@ export function Incidents({
         <MetricCard docKey="noise" value={`${metrics.noiseReductionPct}%`} sub={`${metrics.alertsIngested.toLocaleString()} alerts → ${metrics.situationsOpen} open`} />
         <MetricCard docKey="mttr" value={metrics.mttrMinutes > 0 ? `${metrics.mttrMinutes}m` : "—"} sub={metrics.mttrMinutes > 0 ? "mean time to resolve" : "no fixes yet"} />
         <MetricCard docKey="auto" value={`${metrics.autoRemediatedPct}%`} sub="ran without a human" />
-        <MetricCard docKey="success" value={`${Math.round(metrics.successRate * 100)}%`} sub={metrics.needsAttention > 0 ? `${metrics.needsAttention} escalated · needs a human` : "verified healthy"} />
+        <MetricCard docKey="success" value={`${Math.round(metrics.successRate * 100)}%`} sub={metrics.needsAttention > 0 ? `${metrics.needsAttention} escalated · needs a human` : "ended healthy"} />
       </div>
 
       <PageHead
@@ -536,10 +536,15 @@ export function Incidents({
                 <div className="mt-5 rounded-lg border border-line bg-surface-2 p-4">
                   {shown.status === "resolved" ? (
                     <div className="flex items-start gap-3">
-                      <span className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-sev-ok/15 text-sev-ok"><Check size={17} weight="bold" /></span>
+                      <span className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full ${shown.outcome?.verified ? "bg-sev-ok/15 text-sev-ok" : "bg-surface-3 text-ink-3"}`}><Check size={17} weight="bold" /></span>
                       <div>
                         <div className="text-sm font-medium text-ink">
-                          Resolved · <span className="font-mono text-sev-ok">{shown.outcome?.health_after ?? "resolved"}</span>
+                          Resolved ·{" "}
+                          {shown.outcome?.verified ? (
+                            <span className="font-mono text-sev-ok">{shown.outcome.health_after}</span>
+                          ) : (
+                            <span className="font-mono text-ink-3">not verified</span>
+                          )}
                           {shown.outcome?.mode === "dry_run" && <span className="ml-2 rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-ink-3">dry-run</span>}
                           {shown.outcome?.handling === "quiet" && (
                             <span className="ml-2 rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-ink-3">
@@ -560,12 +565,22 @@ export function Incidents({
                             )}
                           </div>
                         )}
-                        {metricNames(shown).length > 0 && (
-                          <div className="mt-1 font-mono text-2xs text-ink-3" title="Phase 4: recovery is verified on the metric(s) that fired, not on cpu by default — each must be back within its detection policy to count as healthy.">
-                            ✓ verified recovered: <span className="text-sev-ok">{metricNames(shown).join(", ")}</span> back within baseline
+                        {shown.outcome?.verified ? (
+                          metricNames(shown).length > 0 && (
+                            <div className="mt-1 font-mono text-2xs text-ink-3" title="Recovery is verified on the metrics that fired: each must be back within its detection policy to count as healthy.">
+                              ✓ verified recovered: <span className="text-sev-ok">{metricNames(shown).join(", ")}</span> back within baseline
+                            </div>
+                          )
+                        ) : (
+                          <div className="mt-1 font-mono text-2xs text-ink-3">
+                            health was not measured: the steps were accepted, recovery is not confirmed
                           </div>
                         )}
-                        <div className="font-mono text-2xs text-ink-3">outcome labeled → reliability rising → next matching storm may be suppressed</div>
+                        <div className="font-mono text-2xs text-ink-3">
+                          {shown.outcome?.mode === "dry_run"
+                            ? "dry run: nothing was changed, so this does not count toward graduation"
+                            : "outcome labeled → reliability rising → next matching storm may be suppressed"}
+                        </div>
                       </div>
                     </div>
                   ) : shown.status === "failed" ? (
@@ -711,7 +726,7 @@ export function Incidents({
               <div key={i} className="flex items-center gap-3 font-mono text-2xs">
                 <span className="text-ink-3">{timeAgo(o.ts)}</span>
                 <span className="w-40 truncate text-ink-2">{o.playbook_id}</span>
-                <span className="ml-auto text-ink-3">{o.reason}</span>
+                <span className="ml-auto text-ink-3">{o.reason === "healthy" && !o.verified ? "not verified" : o.reason}</span>
               </div>
             ))}
           </div>

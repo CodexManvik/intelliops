@@ -57,6 +57,8 @@ export interface SituationOutcome {
   health_after: OutcomeReason;
   // "none" is the escalation case — no executor ran at all.
   mode: "dry_run" | "k8s" | "none";
+  /** Health was measured on the target, not assumed. */
+  verified?: boolean;
   steps: string[];
   preflight?: {
     passed: boolean;
@@ -102,6 +104,7 @@ export interface OutcomeRow {
   result: RemediationResult;
   reason: OutcomeReason;
   ts: number;
+  verified?: boolean;
   service: string;
   handling?: Handling;
 }

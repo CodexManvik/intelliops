@@ -138,3 +138,63 @@ fn recovery_is_judged_as_python_judged_it() {
         assert_eq!(Value::Bool(healthy), case["healthy"], "case {index}");
     }
 }
+
+/// A health check that really looks.
+struct Measured(World);
+
+impl Health for Measured {
+    async fn check(&self, situation: &Situation, target: &RemediationTarget) -> bool {
+        self.0.check(situation, target).await
+    }
+
+    fn measures(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn only_a_measured_health_check_counts_as_verified() {
+    let case = recording()["gates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["outcome"]["health_after"] == "healthy")
+        .unwrap()
+        .clone();
+    let situation: Situation = serde_json::from_value(case["situation"].clone()).unwrap();
+    let playbook: Playbook = serde_json::from_value(case["playbook"].clone()).unwrap();
+    let world = World {
+        calls: Calls::default(),
+        spec: case["world"].clone(),
+    };
+    let settings = Settings {
+        namespace: "intelliops-demo",
+        mode: "dry_run",
+    };
+    let skip = world.flag("skip_approval");
+    let assumed = execute(
+        &situation,
+        &playbook,
+        &world,
+        &mut world.clone(),
+        &world,
+        &world,
+        &settings,
+        skip,
+    )
+    .await;
+    let measured = execute(
+        &situation,
+        &playbook,
+        &world,
+        &mut world.clone(),
+        &Measured(world.clone()),
+        &world,
+        &settings,
+        skip,
+    )
+    .await;
+    assert_eq!(assumed.health_after, "healthy");
+    assert!(!assumed.verified);
+    assert!(measured.verified);
+}
