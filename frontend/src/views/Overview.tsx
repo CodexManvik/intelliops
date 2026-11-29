@@ -129,7 +129,7 @@ function Kpi({
   return (
     <Bezel coreClassName="p-5">
       <div className="flex items-start justify-between">
-        <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+        <span className="text-2xs font-medium text-ink-3">
           {label}
         </span>
       </div>
@@ -153,7 +153,7 @@ function Head({ icon, children, right }: { icon: JSX.Element; children: React.Re
     <div className="mb-4 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2">
         <span className="text-ink-2">{icon}</span>
-        <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">{children}</span>
+        <span className="text-2xs font-medium text-ink-3">{children}</span>
       </div>
       {right}
     </div>
@@ -238,12 +238,8 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
       <Section>
         <div className="flex flex-col gap-4 rounded-xl border border-line-strong bg-ground-raised p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-beat rounded-full bg-sev-ok/70" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-sev-ok" />
-            </span>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-ink">Incident control plane</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-ink">Overview</h1>
               <p className="mt-0.5 text-sm text-ink-3">
                 Detects, diagnoses and remediates production incidents. Every fix is
                 reversible and recorded.
@@ -266,7 +262,7 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
       <Section delay={40}>
         <Bezel coreClassName="px-5 py-5">
           <div className="flex items-center justify-between">
-            <Eyebrow>Pipeline · live</Eyebrow>
+            <Eyebrow>Incident pipeline</Eyebrow>
             <span className="hidden font-mono text-2xs text-ink-3 sm:block">
               alert storm &rarr; one incident &rarr; verified fix
             </span>
@@ -279,14 +275,11 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
               { n: "Approve", v: metrics.approvalsPending, sub: "awaiting you", accent: metrics.approvalsPending > 0 },
               { n: "Execute", v: tally.success + tally.rolled_back + tally.failure, sub: "attempted" },
               { n: "Verify", v: tally.success, sub: "healthy", ok: true },
-            ].map((st, i) => (
+            ].map((st) => (
               <li
                 key={st.n}
                 className="rounded-lg border border-line bg-surface px-3 py-3 transition-colors duration-200 hover:border-line-strong hover:bg-surface-2"
               >
-                <span className="font-mono text-2xs uppercase tracking-[0.16em] text-ink-4">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
                 <p className="mt-1 text-sm font-semibold tracking-tight text-ink">{st.n}</p>
                 <p
                   className={`mt-2 text-2xl font-semibold tabular-nums tracking-tightest ${
@@ -342,7 +335,7 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
       <Section delay={70}>
         <Bezel coreClassName="p-5">
           <div className="flex items-center justify-between">
-            <Eyebrow>Signals · 15m</Eyebrow>
+            <Eyebrow>Signals, last 15 minutes</Eyebrow>
             <span className="hidden font-mono text-2xs text-ink-3 sm:block">
               scraped from every service by Prometheus
             </span>
@@ -674,7 +667,7 @@ export function Overview({ onView }: { onView: (v: View) => void }) {
               <div key={m.name} className="rounded-lg border border-line bg-surface p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-2xs font-medium text-ink">{m.name}</span>
-                  <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-ink-3">{m.kind}</span>
+                  <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.625rem] text-ink-3">{m.kind}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-1.5 font-mono text-2xs text-ink-3">
                   <span className="text-ink-3">detect</span>
@@ -763,7 +756,7 @@ function MetricTile({
   return (
     <div className="rounded-lg border border-line bg-ground p-3.5 transition-colors duration-200 hover:border-line-strong">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-mono text-2xs uppercase tracking-[0.14em] text-ink-4">{label}</span>
+        <span className="font-mono text-2xs text-ink-4">{label}</span>
         <span className="font-mono text-sm tabular-nums text-ink">
           {shown === null ? "—" : `${compactNum(shown)}${unit}`}
         </span>
@@ -795,7 +788,7 @@ function compactNum(v: number): string {
 function PostureRow({ k, v, accent = false }: { k: string; v: string; accent?: boolean }) {
   return (
     <div className="flex items-baseline gap-2">
-      <dt className="font-mono text-2xs uppercase tracking-[0.14em] text-ink-4">{k}</dt>
+      <dt className="font-mono text-2xs text-ink-4">{k}</dt>
       <dd className={`font-mono text-xs ${accent ? "text-sev-warn" : "text-ink-2"}`}>{v}</dd>
     </div>
   );
@@ -810,7 +803,7 @@ function Stat({
       <div className={`${mono ? "font-mono text-xl" : "text-2xl"} font-semibold tracking-tight tnum ${accent ? "text-sev-warn" : "text-ink"}`}>
         {shown}
       </div>
-      <div className="mt-0.5 text-2xs font-medium uppercase tracking-[0.1em] text-ink-3">{label}</div>
+      <div className="mt-0.5 text-2xs font-medium text-ink-3">{label}</div>
     </div>
   );
 }
@@ -845,7 +838,7 @@ function AiRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium tracking-tight text-ink">{title}</span>
-          <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider ${badge[status]}`}>
+          <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[0.625rem] ${badge[status]}`}>
             {status}
           </span>
         </div>

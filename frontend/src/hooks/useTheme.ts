@@ -35,7 +35,7 @@ function readPreference(): ThemePreference {
     // Private mode, or storage blocked. Falling back to "system" is correct:
     // the console still renders, it just will not remember the choice.
   }
-  return "system";
+  return "light";
 }
 
 function apply(resolved: ResolvedTheme) {

@@ -40,3 +40,7 @@ __pycache__/
 # and bundled audio. Large binaries, regenerated per run, never a build input.
 brag-output/
 brag-output-*/
+
+# Design tool working files (the surface briefs are kept)
+.impeccable/*
+!.impeccable/surfaces/

@@ -155,7 +155,7 @@ export function Governance() {
       <Section>
         <Bezel coreClassName="p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+            <span className="flex items-center gap-2 text-2xs font-medium text-ink-3">
               <Sparkle size={16} weight="light" className="text-signal" />
               AI-drafted proposals · awaiting human approval
             </span>
@@ -236,7 +236,7 @@ export function Governance() {
         <Section className="lg:col-span-7">
           <Bezel coreClassName="p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">
+              <span className="flex items-center gap-2 text-2xs font-medium text-ink-3">
                 <Scroll size={16} weight="light" className="text-ink-2" />
                 Immutable audit trail · threaded by correlation_id
               </span>
@@ -277,7 +277,7 @@ export function Governance() {
             <Bezel coreClassName="p-6">
               <div className="mb-4 flex items-center gap-2">
                 <LockKey size={16} weight="light" className="text-ink-2" />
-                <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">RBAC policy</span>
+                <span className="text-2xs font-medium text-ink-3">RBAC policy</span>
               </div>
               <div className="space-y-2.5 font-mono text-2xs">
                 {[
@@ -299,7 +299,7 @@ export function Governance() {
             <Bezel coreClassName="p-6">
               <div className="mb-4 flex items-center gap-2">
                 <ShieldCheck size={16} weight="light" className="text-ink-2" />
-                <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Playbook registry</span>
+                <span className="text-2xs font-medium text-ink-3">Playbook registry</span>
               </div>
               <div className="space-y-2">
                 {playbooks.map((p) => (

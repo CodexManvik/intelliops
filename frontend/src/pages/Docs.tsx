@@ -107,7 +107,7 @@ bash scripts/chaos.sh reset    # start again from a clean slate`}</Code>
     label: "Safety model",
     body: (
       <>
-        <P>An action must come from a closed list of types, which neither a person nor a language model can extend at run time. Before anything runs, it passes permission checks, a rate limit and a blast-radius limit.</P>
+        <P>An action must come from a closed list of types, which neither a person nor a language model can extend at run time. Before anything runs, the runbook must be enabled and reversible, the actor permitted and the parameters safe.</P>
         <P>A new runbook waits for a person to approve it. It can earn automatic execution only after a record of successful runs, and can be demoted again. Decisions are written to the audit log.</P>
       </>
     ),

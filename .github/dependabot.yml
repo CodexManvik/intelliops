@@ -7,7 +7,7 @@ updates:
     directory: /
     schedule: { interval: weekly }
   - package-ecosystem: npm
-    directories: [/frontend, /meridian-ui]
+    directories: [/frontend, /meridian-ui, /site]
     schedule: { interval: weekly }
     # React and its types must move together or the build breaks.
     groups:

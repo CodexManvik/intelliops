@@ -1,0 +1,56 @@
+---
+import Base from "../layouts/Base.astro";
+const repo = "https://github.com/CodexManvik/intelliops";
+---
+<Base title="Engineering: the architecture and the Rust rebuild | IntelliOps" description="Seven Rust services on Redis Streams and Postgres, and what rebuilding them from Python changed, with measurements." page="engineering">
+  <article class="doc">
+    <h1>How it is built</h1>
+    <p class="lede">Seven services in Rust talking over Redis Streams, a React console, Postgres for what must survive, and Kubernetes as the thing being repaired.</p>
+
+    <h2>The services</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Service</th><th scope="col">Job</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ingestion</th><td>Polls Prometheus and accepts pushed events</td></tr>
+        <tr><th scope="row">correlation</th><td>Detects anomalies and groups them into incidents</td></tr>
+        <tr><th scope="row">rca</th><td>Proposes causes and ranks runbooks</td></tr>
+        <tr><th scope="row">action</th><td>Runs the checks, waits for approval, acts and verifies</td></tr>
+        <tr><th scope="row">governance</th><td>Permissions, approvals, audit, runbook registry</td></tr>
+        <tr><th scope="row">feedback</th><td>Labels outcomes, graduates and demotes runbooks</td></tr>
+        <tr><th scope="row">read</th><td>Builds what the console shows, streamed live</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Rebuilt from Python</h2>
+    <p>Both versions were measured with one script on the same laptop, on fresh containers, twice each.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th scope="col">Measure</th><th scope="col">Python</th><th scope="col">Rust</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Most service images</th><td>495 MiB</td><td>42 to 54 MiB</td></tr>
+        <tr><th scope="row">Correlation and action images</th><td>3,916 MiB</td><td>42 and 54 MiB</td></tr>
+        <tr><th scope="row">RCA image</th><td>495 MiB, without the model</td><td>219 MiB, with it</td></tr>
+        <tr><th scope="row">Idle memory, seven services</th><td>486 to 507 MiB</td><td>111 MiB</td></tr>
+        <tr><th scope="row">Events accepted per second</th><td>1,763 to 2,617</td><td>18,282 to 20,000</td></tr>
+        <tr><th scope="row">Events through detection per second</th><td>1,195 to 1,877</td><td>10,235 to 10,241</td></tr>
+        <tr><th scope="row">Slowest 1% of ingest batches</th><td>156 to 234 ms</td><td>31 to 32 ms</td></tr>
+        <tr><th scope="row">Start-up to ready</th><td>2.6 to 5.6 s</td><td>1.8 to 5.4 s</td></tr>
+      </tbody>
+    </table></div>
+    <p class="aside">Part of the throughput gain is publishing in batches, which Python could also have done. Start-up and the time from fault to incident did not meaningfully change. The multi-gigabyte Python images were mostly machine learning libraries.</p>
+
+    <h2>What it cost</h2>
+    <p>The first image build takes several minutes, there is no River or scikit-learn so the isolation forest was written by hand, and trying a new model is slower than in Python.</p>
+
+    <h2>Keeping the behaviour</h2>
+    <p>Before any Python was removed its behaviour was recorded, and the Rust tests replay it: 20,800 correlation operations, 9,000 detector samples, 2,500 remediation gate cases, 600 health checks, 3,015 permission matches and 400 diagnoses. The original is kept on the <a href={`${repo}/tree/python-legacy`}>python-legacy</a> branch.</p>
+
+    <h2>Bugs the rebuild found</h2>
+    <ul>
+      <li>Rolling back to a revision did not roll back: the old pod template was merged into the new one.</li>
+      <li>An approval landing as the wait ended was recorded as approved while the outcome said it timed out.</li>
+      <li>Embedding-based runbook selection never ran in the default stack.</li>
+      <li>One malformed event published half of its batch.</li>
+    </ul>
+    <p><a href={repo}>Open the repository</a></p>
+  </article>
+</Base>

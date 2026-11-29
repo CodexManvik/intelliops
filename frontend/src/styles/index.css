@@ -37,26 +37,26 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --ground: 10 10 10;
-    --ground-raised: 17 17 17;
-    --ground-sunken: 0 0 0;
+    --ground: 15 18 24;
+    --ground-raised: 22 26 34;
+    --ground-sunken: 10 12 17;
 
     /* A subtle step up from the card, for nested blocks. These replace the
        `bg-white/[0.0x]` washes, which are invisible on a light ground. */
-    --surface: 20 20 20;
-    --surface-2: 26 26 26;
-    --surface-3: 36 36 36;
+    --surface: 27 32 41;
+    --surface-2: 33 39 50;
+    --surface-3: 40 47 59;
 
-    --ink: 237 237 237;
-    --ink-2: 180 180 180;
-    --ink-3: 156 156 156;
-    --ink-4: 142 142 142;
+    --ink: 236 238 242;
+    --ink-2: 186 192 202;
+    --ink-3: 160 167 179;
+    --ink-4: 146 153 166;
 
-    --line: 36 36 36;
-    --line-strong: 46 46 46;
+    --line: 40 46 58;
+    --line-strong: 55 63 77;
 
-    --signal: 82 168 255;
-    --signal-dim: 0 114 245;
+    --signal: 112 164 255;
+    --signal-dim: 60 124 232;
 
     --sev-ok: 98 192 115;
     --sev-warn: 255 178 36;
@@ -84,36 +84,36 @@
   :root[data-theme="light"] {
     color-scheme: light;
 
-    --ground: 250 250 250;
+    --ground: 245 246 248;
     --ground-raised: 255 255 255;
-    --ground-sunken: 242 242 242;
+    --ground-sunken: 238 240 243;
 
-    --surface: 247 247 247;
-    --surface-2: 240 240 240;
-    --surface-3: 232 232 232;
+    --surface: 248 249 251;
+    --surface-2: 240 242 245;
+    --surface-3: 230 233 238;
 
-    --ink: 23 23 23;
-    --ink-2: 74 74 74;
-    --ink-3: 92 92 92;
-    --ink-4: 103 103 103;
+    --ink: 20 22 26;
+    --ink-2: 58 63 74;
+    --ink-3: 84 90 102;
+    --ink-4: 98 104 116;
 
-    --line: 234 234 234;
-    --line-strong: 214 214 214;
+    --line: 228 231 236;
+    --line-strong: 211 215 222;
 
-    --signal: 0 96 196;
-    --signal-dim: 0 74 155;
+    --signal: 31 95 191;
+    --signal-dim: 22 72 150;
 
     --sev-ok: 20 104 67;
     --sev-warn: 138 80 0;
-    --sev-crit: 184 30 36;
+    --sev-crit: 179 35 29;
     --sev-info: 67 64 196;
     --sev-attention: 124 58 173;
 
-    --chart-1: 0 96 196;
+    --chart-1: 31 95 191;
     --chart-2: 20 104 67;
     --chart-3: 138 80 0;
     --chart-4: 124 58 173;
-    --chart-5: 184 30 36;
+    --chart-5: 179 35 29;
     --chart-6: 67 64 196;
 
     --scroll-thumb: 214 214 214;
@@ -252,4 +252,13 @@
   background: rgb(var(--ground-raised));
   color: rgb(var(--ink));
   border: 1px solid rgb(var(--line-strong));
+}
+
+/* Identifiers and small metadata read better in the interface face; monospace
+   is kept for code. */
+.font-mono.text-2xs {
+  font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  letter-spacing: 0;
 }

@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+const repo = "https://github.com/CodexManvik/intelliops";
+---
+<Base title="Safety: what stops a bad fix | IntelliOps" description="The gates between a diagnosis and a change to a cluster, and the limits that remain." page="safety">
+  <article class="doc">
+    <h1>What stops a bad fix</h1>
+    <p class="lede">IntelliOps can restart and roll back real workloads, so the interesting part is everything that has to be true first.</p>
+
+    <h2>The order things are checked</h2>
+    <ol>
+      <li>The runbook is enabled.</li>
+      <li>It is reversible. One without a way back is refused.</li>
+      <li>The caller is permitted to run it.</li>
+      <li>Its parameters are inside safe bounds: no scaling a service away, no resource limits too small to run in, no rollback without a named revision.</li>
+      <li>If rehearsal is switched on, the fix is tried on a copy in a throwaway namespace.</li>
+      <li>A person approves. If nobody answers, nothing runs.</li>
+    </ol>
+    <p>After it runs, the health of the metrics that fired is checked, and the rollback steps run if they did not recover.</p>
+
+    <h2>A closed list of actions</h2>
+    <p>Restart, scale, roll back a deploy, roll back to a revision, change resource limits, change a probe, and wait. These are variants of one type in the code, so a stored runbook or a language model cannot express anything else.</p>
+
+    <h2>Autonomy is earned and can be lost</h2>
+    <p>Every new runbook asks a person. After three successful real runs with no failure or rollback it may run on its own. Dry runs do not count, and a failure demotes it. A fix with a strong record on one exact trouble can also be handled quietly, and is audited like any other.</p>
+
+    <h2>Who is acting</h2>
+    <p>With token authentication on, people and services each have their own token, and a request may name only its token's owner. The shared token can read and cannot act as anyone.</p>
+
+    <h2>When something crashes</h2>
+    <p>Incident and outcome events are acknowledged only after they are handled. Each remediation is claimed before it runs, so one interrupted part way is reported for a person to check and is not run again.</p>
+
+    <h2>Only claiming what was measured</h2>
+    <p>Without a real health check every fix would end "healthy". The outcome records whether health was actually measured, and the console says "not verified" when it was not.</p>
+
+    <h2>Limits that remain</h2>
+    <ul>
+      <li>Tokens are fixed strings, not a real identity provider such as OIDC, and every service holds the list that verifies them.</li>
+      <li>With authentication off, which is the local default, the request is believed. That mode is for development.</li>
+      <li>There is no rate limit or blast radius limit across incidents.</li>
+      <li>Samples in a correlation window that has not closed are lost if correlation crashes.</li>
+    </ul>
+    <p><a href={`${repo}/blob/master/docs/rust/DECISIONS.md`}>Read the decision records</a></p>
+  </article>
+</Base>

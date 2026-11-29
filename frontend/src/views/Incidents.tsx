@@ -130,7 +130,7 @@ function MetricCard({
     <button onClick={() => setOpen((o) => !o)} className="block w-full text-left">
       <div className="rounded-lg border border-line bg-surface p-4 transition-colors hover:bg-surface-2">
         <div className="flex items-center justify-between">
-          <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">{d.title}</span>
+          <span className="text-2xs font-medium text-ink-3">{d.title}</span>
           <span className="font-mono text-2xs text-ink-4">{open ? "−" : "?"}</span>
         </div>
         <div className="mt-1 text-2xl font-semibold tracking-tightest tnum">{value}</div>
@@ -339,7 +339,7 @@ export function Incidents({
         {/* queue */}
         <div className="lg:col-span-5">
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Open situations</span>
+            <span className="text-2xs font-medium text-ink-3">Open situations</span>
             <span className="font-mono text-2xs text-ink-3">{list.filter((s) => !["resolved", "suppressed"].includes(s.status)).length} active</span>
           </div>
           <div className="space-y-3">
@@ -445,7 +445,7 @@ export function Incidents({
                 {shown.member_events && shown.member_events.length > 0 && (
                   <div className="mt-5">
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">What broke — the signal</span>
+                      <span className="text-2xs font-medium text-ink-3">What broke — the signal</span>
                       <span className="font-mono text-2xs text-ink-4">detection rule</span>
                     </div>
                     <div className="space-y-1">
@@ -476,7 +476,7 @@ export function Incidents({
                 <div className="mt-5">
                   <div className="mb-2 flex items-center gap-2">
                     <Sparkle size={14} weight="light" className="text-signal" />
-                    <span className="text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Ranked root cause</span>
+                    <span className="text-2xs font-medium text-ink-3">Ranked root cause</span>
                   </div>
                   <div className="space-y-2">
                     {shown.hypotheses.map((h, i) => (
@@ -720,7 +720,7 @@ export function Incidents({
 
       {recentOutcomes.length > 0 && (
         <div className="rounded-lg border border-line bg-surface p-4">
-          <div className="mb-2 text-2xs font-medium uppercase tracking-[0.14em] text-ink-3">Recent outcomes</div>
+          <div className="mb-2 text-2xs font-medium text-ink-3">Recent outcomes</div>
           <div className="space-y-1">
             {recentOutcomes.slice(0, 5).map((o, i) => (
               <div key={i} className="flex items-center gap-3 font-mono text-2xs">

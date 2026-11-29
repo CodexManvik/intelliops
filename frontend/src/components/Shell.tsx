@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Circuitry, ListChecks, SquaresFour, ShieldCheck, Waveform } from "@phosphor-icons/react";
+import { Circuitry, List, ListChecks, SquaresFour, ShieldCheck, Waveform } from "@phosphor-icons/react";
 import { fluid } from "./primitives";
 import { ThemeToggle } from "./ThemeToggle";
 import { ToastHost } from "../hooks/useToast";
@@ -15,7 +15,7 @@ const tabs: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "overview", label: "Overview", icon: <SquaresFour size={17} weight="light" /> },
   { id: "incidents", label: "Incidents", icon: <Waveform size={17} weight="light" /> },
   { id: "governance", label: "Governance", icon: <ShieldCheck size={17} weight="light" /> },
-  { id: "agent-activity", label: "Agent Activity", icon: <ListChecks size={17} weight="light" /> },
+  { id: "agent-activity", label: "Agent activity", icon: <ListChecks size={17} weight="light" /> },
   { id: "settings", label: "Settings", icon: <Circuitry size={17} weight="light" /> },
 ];
 
@@ -35,7 +35,7 @@ export function Shell({
   useEffect(() => onConnectionHealth(setFailing), []);
 
   return (
-    <div className="relative min-h-[100dvh]">
+    <div className="relative min-h-[100dvh] lg:pl-60">
       {/* Top bar. Was a floating translucent pill left over from the light
           theme: it rendered as a white lozenge sitting ON TOP of the first row
           of content. A full-width bar with a single hairline under it is both
@@ -58,89 +58,61 @@ export function Shell({
           </motion.div>
         )}
       </AnimatePresence>
-      <header className="border-b border-line bg-ground/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-beat rounded-full bg-signal" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-signal" />
-            </span>
-            <span className="text-[15px] font-semibold tracking-tight text-ink">IntelliOps</span>
-            <span className="hidden border-l border-line-strong pl-2.5 text-2xs font-medium uppercase tracking-[0.16em] text-ink-3 sm:inline">
-              Control plane
-            </span>
-          </div>
-
-          {/* desktop tabs — underline indicator, flush with the header rule */}
-          <div className="ml-4 hidden h-full items-stretch md:flex">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => onView(t.id)}
-                aria-current={view === t.id ? "page" : undefined}
-                className={`relative flex items-center gap-2 px-3.5 text-[13px] transition-colors duration-200 ${
-                  view === t.id ? "text-ink" : "text-ink-3 hover:text-ink-2"
-                }`}
-              >
-                {t.icon}
-                {t.label}
-                {view === t.id && (
-                  <motion.span
-                    layoutId="tabunderline"
-                    className="absolute inset-x-2 -bottom-px h-px bg-ink"
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                  />
-                )}
-              </button>
-            ))}
-          </div>
-
-          {/* Connection state, derived — not a hardcoded health count. */}
-          <div className="ml-auto hidden items-center gap-4 md:flex">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${failing > 0 ? "bg-sev-crit" : "bg-sev-ok"}`}
-              />
-              <span className="font-mono text-2xs text-ink-3">
-                {failing > 0 ? `${failing} source${failing > 1 ? "s" : ""} down` : "streaming"}
-              </span>
-            </div>
-            <ThemeToggle />
-          </div>
-
-          {/* mobile hamburger → fluid X */}
-          <button
-            onClick={() => setOpen((o) => !o)}
-            className="ml-auto flex h-9 w-9 items-center justify-center rounded-md border border-line-strong md:hidden"
-            aria-label="Menu"
-          >
-            <div className="relative h-3.5 w-4">
-              <motion.span
-                className="absolute left-0 top-0 h-[1.5px] w-4 rounded-full bg-ink"
-                animate={open ? { rotate: 45, y: 6.5 } : { rotate: 0, y: 0 }}
-                transition={{ duration: 0.45, ease: fluid }}
-              />
-              <motion.span
-                className="absolute left-0 top-[6.5px] h-[1.5px] w-4 rounded-full bg-ink"
-                animate={open ? { opacity: 0 } : { opacity: 1 }}
-                transition={{ duration: 0.25 }}
-              />
-              <motion.span
-                className="absolute bottom-0 left-0 h-[1.5px] w-4 rounded-full bg-ink"
-                animate={open ? { rotate: -45, y: -6.5 } : { rotate: 0, y: 0 }}
-                transition={{ duration: 0.45, ease: fluid }}
-              />
-            </div>
-          </button>
-        </div>
+      {/* phones and narrow windows: brand and menu button */}
+      <header className="flex h-14 items-center border-b border-line bg-ground-raised px-4 lg:hidden">
+        <span className="text-[15px] font-semibold text-ink">IntelliOps</span>
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-md border border-line-strong"
+          aria-label="Menu"
+          aria-expanded={open}
+        >
+          <List size={18} />
+        </button>
       </header>
       </div>
+
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-ground-raised lg:flex">
+        <div className="border-b border-line px-5 py-4">
+          <p className="text-[17px] font-semibold tracking-tight text-ink">IntelliOps</p>
+          <p className="text-xs text-ink-3">Incident operations</p>
+        </div>
+        <nav aria-label="Views" className="flex flex-col gap-0.5 p-3">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => onView(t.id)}
+              aria-current={view === t.id ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                view === t.id ? "bg-signal/10 font-medium text-signal" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+              }`}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <nav aria-label="More pages" className="mt-2 flex flex-col gap-0.5 border-t border-line p-3">
+          {PAGE_LINKS.map((p) => (
+            <a key={p.id} href={`#/${p.id}`} className="rounded-md px-3 py-1.5 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
+              {p.label}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+          <span className="flex items-center gap-2 text-xs text-ink-3">
+            <span className={`h-2 w-2 rounded-full ${failing > 0 ? "bg-sev-crit" : "bg-sev-ok"}`} />
+            {failing > 0 ? `${failing} source${failing > 1 ? "s" : ""} down` : "Streaming"}
+          </span>
+          <ThemeToggle />
+        </div>
+      </aside>
 
       {/* mobile overlay menu — staggered mask reveal */}
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-ground/95 backdrop-blur-2xl md:hidden"
+            className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-ground/95 backdrop-blur-2xl lg:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -163,23 +135,19 @@ export function Shell({
                 {t.label}
               </motion.button>
             ))}
+            <nav aria-label="More pages" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 px-6 text-sm">
+              {PAGE_LINKS.map((p) => (
+                <a key={p.id} href={`#/${p.id}`} onClick={() => setOpen(false)} className="text-ink-3 hover:text-ink">
+                  {p.label}
+                </a>
+              ))}
+            </nav>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* view content */}
-      <main id="main" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-6">{children}</main>
-      {/* The standalone pages live outside the console; this is the way to them. */}
-      <footer className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6">
-        <nav aria-label="More pages" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-5 text-[13px]">
-          <span className="text-2xs font-medium uppercase tracking-[0.16em] text-ink-4">More</span>
-          {PAGE_LINKS.map((p) => (
-            <a key={p.id} href={`#/${p.id}`} className="text-ink-3 transition-colors hover:text-ink">
-              {p.label}
-            </a>
-          ))}
-        </nav>
-      </footer>
+      <main id="main" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">{children}</main>
       <ToastHost />
     </div>
   );

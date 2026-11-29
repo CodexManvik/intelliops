@@ -1,0 +1,128 @@
+---
+import Base from "../layouts/Base.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+<Base title="IntelliOps: incident response that asks before it acts" description="An incident platform in Rust that groups alerts, proposes a fix, waits for a person, and claims recovery only when it was measured." page="home">
+<div class="tour">
+  <figure class="stage-view">
+    <svg id="machine" role="img" aria-labelledby="fig-title fig-desc">
+      <title id="fig-title">The IntelliOps incident machine</title>
+      <desc id="fig-desc">Alerts are collected, anomalies detected and grouped into one incident, diagnosed, checked, held until a person approves, acted on, verified and recorded.</desc>
+    </svg>
+    <figcaption>
+      <span id="caption"><i>Fig. 1.</i> The whole machine, running one incident.</span>
+      <button type="button" id="motion">Pause motion</button>
+    </figcaption>
+    <ol class="rail" aria-label="Jump to a part"></ol>
+  </figure>
+
+  <section class="step intro" id="intro" data-stage="-1">
+    <h1>A machine that must ask before it acts.</h1>
+    <p>IntelliOps watches services, turns a storm of alerts into one incident, proposes the cause and the fix, and waits for a person. It claims recovery only when recovery was measured.</p>
+    <p class="actions">
+      <a class="primary" href="#collect">See how each part works</a>
+      <a href="https://github.com/CodexManvik/intelliops">View the repository</a>
+    </p>
+  </section>
+
+  <section class="step" id="collect" data-stage="0">
+    <h2>Telemetry comes in two ways</h2>
+    <p>The ingestion service polls Prometheus, and accepts events pushed to <code>POST /ingest</code>. A batch with one malformed event is refused as a whole.</p>
+  </section>
+  <section class="step" id="detect" data-stage="1">
+    <h2>Each series is judged against itself</h2>
+    <p>A sample is anomalous when it leaves that series' own recent range. The default is an online z-score; a seasonal detector and an isolation forest can be switched on.</p>
+  </section>
+  <section class="step" id="correlate" data-stage="2">
+    <h2>Eighteen alerts become one incident</h2>
+    <p>Anomalies inside a 30 second window are grouped. The incident carries a signature of the series involved, so the same trouble is recognised next time.</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/correlate.jpg`} aria-label="Thousands of alerts, a handful of incidents.">
+        <source src={`${base}clips/correlate.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>Thousands of alerts, a handful of incidents. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+  <section class="step" id="diagnose" data-stage="3">
+    <h2>Rules propose, embeddings rank</h2>
+    <p>Written rules name the candidate causes and runbooks, and sentence embeddings order them. A language model may explain the result in plain words. It cannot change the choice.</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/diagnose.jpg`} aria-label="Opening an incident to see its likely cause.">
+        <source src={`${base}clips/diagnose.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>Opening an incident to see its likely cause. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+  <section class="step" id="checks" data-stage="4">
+    <h2>Checks come before the question</h2>
+    <p>The runbook must be enabled and reversible, the caller permitted, and every parameter inside safe bounds. If switched on, the fix is first rehearsed on a copy in a throwaway namespace.</p>
+  </section>
+  <section class="step" id="approve" data-stage="5">
+    <h2>Then it waits for a person</h2>
+    <p>The incident stays at the gate until someone approves or rejects it. If nobody answers, nothing runs. In token mode, the approval is bound to the person's own token.</p>
+    <p class="aside">The one exception is earned: a fix with a strong record of real runs on this exact trouble can be handled quietly, and is audited like any other.</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/approve.jpg`} aria-label="A person approves the fix, and execution starts.">
+        <source src={`${base}clips/approve.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>A person approves the fix, and execution starts. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+  <section class="step" id="act" data-stage="6">
+    <h2>Only seven things can happen</h2>
+    <p>Restart, scale, roll back a deploy, roll back to a revision, change resource limits, change a probe, or wait. The list is closed in the code: neither a person nor a model can add to it.</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/agent.jpg`} aria-label="The AI drafts a runbook; every step is visible.">
+        <source src={`${base}clips/agent.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>The AI drafts a runbook; every step is visible. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+  <section class="step" id="verify" data-stage="7">
+    <h2>Recovery has to be measured</h2>
+    <p>The metrics that fired are read again. If they have not recovered, the runbook's rollback steps run. With no real health check, the console says "not verified".</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/verify.jpg`} aria-label="A resolved incident and what was done.">
+        <source src={`${base}clips/verify.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>A resolved incident and what was done. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+  <section class="step" id="record" data-stage="8">
+    <h2>Everything is written down, and trust is earned</h2>
+    <p>Each decision goes to an audit log. After three successful real runs with no failure or rollback, a runbook may run on its own. A failure takes that away again.</p>
+      <figure class="clip">
+      <video data-autoplay muted loop playsinline controls preload="none" poster={`${base}clips/record.jpg`} aria-label="A drafted runbook is approved, and the audit trail.">
+        <source src={`${base}clips/record.mp4`} type="video/mp4" />
+      </video>
+      <figcaption>A drafted runbook is approved, and the audit trail. Console recording, demo data.</figcaption>
+      <button type="button" class="enlarge">Watch full screen</button>
+    </figure>
+  </section>
+</div>
+
+<section class="numbers" id="numbers">
+  <h2>Rebuilt in Rust, and measured both ways</h2>
+  <p>The platform was first written in Python. Both versions were measured on the same machine, twice each.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Measure</th><th scope="col">Python</th><th scope="col">Rust</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Idle memory, seven services</th><td>486 to 507 MiB</td><td>111 MiB</td></tr>
+      <tr><th scope="row">Most service images</th><td>495 MiB</td><td>42 to 54 MiB</td></tr>
+      <tr><th scope="row">Events accepted per second</th><td>1,763 to 2,617</td><td>18,282 to 20,000</td></tr>
+      <tr><th scope="row">Slowest 1% of ingest requests</th><td>156 to 234 ms</td><td>31 to 32 ms</td></tr>
+    </tbody>
+  </table></div>
+  <p class="aside">Part of the throughput gain comes from batching, which Python could also have done. Start-up time and end-to-end incident time did not meaningfully change.</p>
+  <p class="actions"><a class="primary" href="https://github.com/CodexManvik/intelliops">View the repository</a><a href={`${base}engineering/`}>How it was measured and rebuilt</a><a href={`${base}safety/`}>What stops a bad fix</a></p>
+</section>
+</Base>
+
+<script>
+  import "../scripts/page.js";
+</script>

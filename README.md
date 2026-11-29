@@ -6,6 +6,8 @@
 >
 > It began as a Python application and was [rebuilt in Rust](#python-vs-rust) against recordings of the original's behaviour. The Python version is preserved on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch.
 
+**[Website: see how it works](https://codexmanvik.github.io/intelliops/)**
+
 ---
 
 <!-- ═══════════════════════════════════════════════════════════════════
