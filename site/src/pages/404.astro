@@ -1,0 +1,11 @@
+---
+import Base from "../layouts/Base.astro";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+<Base title="Page not found | IntelliOps" description="That page does not exist." page="missing">
+  <article class="doc">
+    <h1>That part is not in the machine</h1>
+    <p class="lede">There is no page at this address.</p>
+    <p class="actions"><a class="primary" href={base}>Go to the front page</a></p>
+  </article>
+</Base>
