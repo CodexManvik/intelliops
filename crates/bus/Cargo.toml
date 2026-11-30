@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-bus"
 version = "0.1.0"
 description = "Redis Streams bus, wire-compatible with common/bus.py"

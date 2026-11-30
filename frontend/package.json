@@ -1,6 +1,7 @@
 {
   "name": "intelliops-console",
   "private": true,
+  "license": "MIT",
   "version": "1.0.0",
   "type": "module",
   "description": "IntelliOps CoE — internal operator console (Overview · Incidents · Governance)",

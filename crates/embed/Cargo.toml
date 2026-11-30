@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-embed"
 version = "0.1.0"
 description = "all-MiniLM-L6-v2 sentence embeddings in pure Rust"

@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-ingestion"
 version = "0.1.0"
 description = "Normalizes telemetry onto the bus: POST /ingest and a Prometheus poll"

@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-read"
 version = "0.1.0"
 description = "The console's live read model, projected from the event stream"

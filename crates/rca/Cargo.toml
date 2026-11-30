@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-rca"
 version = "0.1.0"
 description = "Enriches a situation, ranks root-cause hypotheses and suggests a runbook"

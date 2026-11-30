@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-correlation"
 version = "0.1.0"
 description = "Scores telemetry and collapses anomalies into situations"

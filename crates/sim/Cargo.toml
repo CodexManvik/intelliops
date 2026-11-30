@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-sim"
 version = "0.1.0"
 description = "The workloads IntelliOps watches: the demo app and the Meridian services"

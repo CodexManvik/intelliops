@@ -340,3 +340,9 @@ Target outcomes (from the proposal, grounded in cited industry data):
 | Alert volume reduction | 80–95% |
 | Low-risk incidents auto-remediated | 30–60% (phased) |
 | SRE on-call burden | ~30–40% reduction |
+
+---
+
+## License
+
+[MIT](LICENSE).

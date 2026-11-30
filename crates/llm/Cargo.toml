@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-llm"
 version = "0.1.0"
 description = "One OpenAI-compatible chat completion call, with rate-limit backoff"
