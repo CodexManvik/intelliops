@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-service"
 version = "0.1.0"
 description = "What every IntelliOps service shares: config, logging, probes, auth, metrics"

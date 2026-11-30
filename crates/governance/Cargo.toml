@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-governance"
 version = "0.1.0"
 description = "RBAC, audit, the playbook registry, approvals and the AI runbook author"

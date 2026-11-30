@@ -5,6 +5,7 @@ members = ["crates/*"]
 exclude = ["units"]
 
 [workspace.package]
+license = "MIT"
 edition = "2024"
 rust-version = "1.97"
 publish = false

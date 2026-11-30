@@ -23,6 +23,7 @@ const structured = {
       description: "An incident platform in Rust that groups alerts, proposes a fix, waits for a person to approve it, and claims recovery only when it was measured.",
       url: home,
       codeRepository: repo,
+      license: `${repo}/blob/master/LICENSE`,
       programmingLanguage: ["Rust", "TypeScript"],
       runtimePlatform: "Kubernetes",
       author: { "@type": "Person", name: "CodexManvik", url: "https://github.com/CodexManvik" },
@@ -78,7 +79,7 @@ const structured = {
     <slot />
   </main>
   <footer class="site-foot">
-    <span>IntelliOps by <a href={repo}>CodexManvik</a></span>
+    <span>IntelliOps by <a href={repo}>CodexManvik</a> and contributors. <a href={`${repo}/blob/master/LICENSE`}>MIT license</a></span>
     <span>The recordings show the console's demo data.</span>
   </footer>
 </body>

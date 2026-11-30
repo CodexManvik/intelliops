@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-detect"
 version = "0.1.0"
 description = "Online anomaly detection, bit-compatible with the River-based original"

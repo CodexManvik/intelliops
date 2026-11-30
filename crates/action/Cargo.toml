@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-action"
 version = "0.1.0"
 description = "Gated, reversible remediation against Kubernetes"

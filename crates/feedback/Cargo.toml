@@ -1,4 +1,5 @@
 [package]
+license.workspace = true
 name = "intelliops-feedback"
 version = "0.1.0"
 description = "Labels remediation outcomes and promotes or demotes playbooks on the evidence"
