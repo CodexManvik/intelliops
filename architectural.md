@@ -998,7 +998,7 @@ IntelliOps to observe it through **additive-only** changes:
   `cpu_usage` query. No ingestion code changed — `PrometheusSource` already treats its configured
   query as an opaque PromQL string, and a regex selector is still a valid instant-vector query.
   This was the design's single riskiest unknown and was verified live against a real Prometheus
-  before being relied on (see [docs/MERIDIAN.md §5](../docs/MERIDIAN.md#5-verified-live--the-real-end-to-end-run)):
+  before being relied on (see [docs/MERIDIAN.md §5](docs/MERIDIAN.md#5-verified-live--the-real-end-to-end-run)):
   `resultType: vector`, each Meridian service its own series, its `service` label intact.
 - **A shared named volume (`rca-context`) mounted on both `rca` and `meridian-gateway`.** Before
   this, `rca-service` had no mount for its on-disk deploy-context file, so `recent_deploys()` was
@@ -1041,7 +1041,7 @@ was built to raise exactly one signal at a time.
 independently-faultable services instead of one, a real cross-service rollback story, and a UI a
 non-engineer can drive — with a genuinely diverse diagnosis proven live: `scale-service`,
 `restart-pod`, and `rollback-deploy` all fired correctly across three sequential, real scenarios
-(see [docs/MERIDIAN.md §5](../docs/MERIDIAN.md#5-verified-live--the-real-end-to-end-run)). (+) The
+(see [docs/MERIDIAN.md §5](docs/MERIDIAN.md#5-verified-live--the-real-end-to-end-run)). (+) The
 regex-selector approach required zero changes to `PrometheusSource`, `ingestion-service`, or any
 other IntelliOps code path. (+) The rollback-deploy path is now real for the first time — the
 `rca-context` volume gap existed before Meridian and is now fixed for any future service that wants
