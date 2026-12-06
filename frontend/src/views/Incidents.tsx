@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
   ArrowsClockwise,
@@ -13,7 +13,8 @@ import {
   Sparkle,
   X,
 } from "@phosphor-icons/react";
-import { Bezel, PageHead, SevChip, StatusChip, motion as m, timeAgo } from "../components/primitives";
+import { Bezel, EmptyState, ErrorState, PageHead, SevChip, Skeleton, StatusChip, motion as m, timeAgo } from "../components/primitives";
+import { IS_LIVE } from "../data/mode";
 import { loadSituations, loadSituationDetail, decideApproval, loadMetrics, loadOutcomes, draftAsync } from "../data/source";
 import { OPERATOR_NAME } from "../data/api";
 import { useLiveData } from "../hooks/useLiveData";
@@ -21,7 +22,7 @@ import { pushToast } from "../hooks/useToast";
 import type { View } from "../components/Shell";
 import type { Situation, SituationStatus, Metrics, OutcomeRow } from "../data/types";
 
-const LIVE = import.meta.env.VITE_DATA_MODE === "live";
+const LIVE = IS_LIVE;
 
 const stageDefs = [
   { key: "detected", label: "ingestion → correlation", icon: <FlowArrow size={15} weight="light" />, note: "alerts → 1 Situation" },
@@ -153,7 +154,8 @@ export function Incidents({
   onView?: (v: View) => void;
   onFocusRun?: (id: string) => void;
 } = {}) {
-  const { data: seed } = useLiveData(loadSituations, [] as Situation[]);
+  const { data: seed, loading: seedLoading, error: seedError } = useLiveData(loadSituations, [] as Situation[]);
+  const detailRef = useRef<HTMLDivElement>(null);
   const { data: metrics } = useLiveData(loadMetrics, {
     alertsIngested: 0, situationsOpen: 0, noiseReductionPct: 0, mttrMinutes: 0,
     autoRemediatedPct: 0, suppressedToday: 0, approvalsPending: 0, successRate: 0, needsAttention: 0,
@@ -311,6 +313,11 @@ export function Incidents({
     }
   }
 
+  const awaitingGate =
+    !!shown &&
+    shown.status !== "resolved" && shown.status !== "failed" && shown.status !== "needs_attention" &&
+    shown.hitl_mode !== "auto" && !!shown.suggested_runbook_id && decisionSent === null && shown.status !== "acting";
+
   const stageIndex = shown
     ? order.indexOf(shown.status === "failed" || shown.status === "needs_attention" ? "acting" : shown.status)
     : 0;
@@ -342,26 +349,61 @@ export function Incidents({
             <span className="text-2xs font-medium text-ink-3">Open situations</span>
             <span className="font-mono text-2xs text-ink-3">{list.filter((s) => !["resolved", "suppressed"].includes(s.status)).length} active</span>
           </div>
-          <div className="space-y-3">
+          <ul className="space-y-3" aria-label="Open situations">
+            {seedLoading && list.length === 0 && (
+              <>
+                <Skeleton className="h-[88px]" />
+                <Skeleton className="h-[88px]" />
+                <Skeleton className="h-[88px]" />
+              </>
+            )}
+            {!seedLoading && seedError && list.length === 0 && (
+              <li><ErrorState title="Could not load incidents" detail={seedError} /></li>
+            )}
+            {!seedLoading && !seedError && list.length === 0 && (
+              <li>
+                <EmptyState title="No open incidents" icon={<ShieldCheck size={24} weight="light" />}>
+                  Nothing is anomalous right now. New incidents appear here as alerts are grouped; no
+                  action is needed.
+                </EmptyState>
+              </li>
+            )}
             {list.map((s) => {
               const active = s.id === selId;
+              const awaiting = s.status === "diagnosed" && s.hitl_mode !== "auto" && !!s.suggested_runbook_id;
               return (
-                <button key={s.id} onClick={() => setSelId(s.id)} className="block w-full text-left">
+                <li key={s.id}>
+                <button
+                  onClick={() => {
+                    setSelId(s.id);
+                    // below lg the detail stacks under the queue; bring it into view
+                    if (window.matchMedia("(max-width: 1023px)").matches) {
+                      window.setTimeout(() => detailRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 50);
+                    }
+                  }}
+                  aria-current={active ? "true" : undefined}
+                  className="block w-full rounded-xl text-left"
+                >
                   <div
                     className={`rounded-xl border p-4 transition-colors duration-200 ${
                       active
-                        ? "border-signal/50 bg-signal/[0.06]"
+                        ? "border-signal/60 bg-signal/[0.06]"
                         : "border-line-strong bg-ground-raised hover:border-ink-4"
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <SevChip sev={s.severity} />
                           <StatusChip status={s.status} />
                           {s.handling === "quiet" && <QuietChip />}
+                          {awaiting && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-sev-warn/35 bg-sev-warn/10 px-1.5 py-0.5 text-2xs font-medium text-sev-warn">
+                              <HandPalm size={11} weight="fill" aria-hidden /> Awaiting approval
+                            </span>
+                          )}
                         </div>
-                        <span className="font-mono text-2xs text-ink-3">{timeAgo(s.first_seen)}</span>
+                        <span className="flex-none font-mono text-2xs text-ink-3">{timeAgo(s.first_seen)}</span>
                       </div>
                       <div className="mt-2.5 text-sm font-medium tracking-tight text-ink">{s.title}</div>
                       <div className="mt-1 flex items-center gap-3 font-mono text-2xs text-ink-3">
@@ -376,14 +418,15 @@ export function Incidents({
                     </div>
                   </div>
                 </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
 
         {/* detail */}
         {sel && shown ? (
-        <div className="lg:col-span-7">
+        <div className="scroll-mt-20 lg:col-span-7" ref={detailRef}>
           {/* Not mode="wait": that held the column empty for the exit AND the
               enter - ~800ms of nothing on every incident click. Concurrent, and
               faster, so selection feels instant. */}
@@ -533,7 +576,12 @@ export function Incidents({
                 </div>
 
                 {/* the gate / result */}
-                <div className="mt-5 rounded-lg border border-line bg-surface-2 p-4">
+                <div
+                  className={`mt-5 rounded-lg border bg-surface-2 p-4 ${
+                    awaitingGate ? "border-sev-warn/50 border-l-4" : "border-line"
+                  }`}
+                  aria-label="Remediation and approval"
+                >
                   {shown.status === "resolved" ? (
                     <div className="flex items-start gap-3">
                       <span className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full ${shown.outcome?.verified ? "bg-sev-ok/15 text-sev-ok" : "bg-surface-3 text-ink-3"}`}><Check size={17} weight="bold" /></span>
@@ -557,7 +605,7 @@ export function Incidents({
                         )}
                         {shown.outcome?.preflight && shown.outcome.preflight.mode !== "off" && (
                           <div className="mt-1 font-mono text-2xs text-ink-3">
-                            🧪 pre-flight:{" "}
+                            pre-flight:{" "}
                             {shown.outcome.preflight.passed ? (
                               <span className="text-sev-ok">rehearsed in sandbox — passed</span>
                             ) : (
@@ -592,7 +640,7 @@ export function Incidents({
                         </div>
                         {shown.outcome?.preflight && shown.outcome.preflight.mode !== "off" && (
                           <div className="mt-1 font-mono text-2xs text-ink-3">
-                            🧪 pre-flight:{" "}
+                            pre-flight:{" "}
                             {shown.outcome.preflight.passed ? (
                               <span className="text-sev-ok">rehearsed in sandbox — passed</span>
                             ) : (
@@ -624,7 +672,7 @@ export function Incidents({
                           <button
                             onClick={draftWithAI}
                             disabled={proposing}
-                            className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-white transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
+                            className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
                           >
                             {proposing ? <CircleNotch size={15} weight="bold" className="animate-spin" /> : <Sparkle size={15} weight="light" />}
                             {proposing ? "Drafting…" : "Draft a runbook with AI"}
@@ -655,7 +703,7 @@ export function Incidents({
                         <button
                           onClick={draftWithAI}
                           disabled={proposing}
-                          className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-white transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
+                          className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
                         >
                           {proposing ? <CircleNotch size={15} weight="bold" className="animate-spin" /> : <Sparkle size={15} weight="light" />}
                           {proposing ? "Drafting…" : "Draft a runbook with AI"}
@@ -691,7 +739,7 @@ export function Incidents({
                       </div>
                       <p className="mt-1.5 font-mono text-2xs text-ink-3">action-service is authorized to <span className="text-ink-2">execute</span> this reversible playbook. Approve to run it, or reject to hold.</p>
                       <div className="mt-3 flex gap-2">
-                        <button onClick={approve} disabled={gateBusy} className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-white transition-all duration-300 ease-fluid active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
+                        <button onClick={approve} disabled={gateBusy} className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
                           {gateBusy ? <CircleNotch size={15} weight="bold" className="animate-spin" /> : <Check size={15} weight="bold" />}
                           {gateBusy ? "Approving…" : "Approve & remediate"}
                         </button>
@@ -712,8 +760,14 @@ export function Incidents({
           </AnimatePresence>
         </div>
         ) : (
-          <div className="lg:col-span-7 flex items-center justify-center rounded-xl border border-line p-12 text-ink-3">
-            Waiting for situations…
+          <div className="lg:col-span-7">
+            {seedLoading ? (
+              <Skeleton className="h-96" />
+            ) : (
+              <EmptyState title="Select an incident" className="h-full min-h-[16rem]">
+                Root-cause ranking, the remediation plan and the approval gate for an incident show up here.
+              </EmptyState>
+            )}
           </div>
         )}
       </div>

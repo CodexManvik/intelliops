@@ -1,8 +1,9 @@
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Circuitry, List, ListChecks, SquaresFour, ShieldCheck, Waveform } from "@phosphor-icons/react";
-import { fluid } from "./primitives";
+import { fluid, DataModeBadge } from "./primitives";
+import { IS_LIVE } from "../data/mode";
 import { ThemeToggle } from "./ThemeToggle";
 import { ToastHost } from "../hooks/useToast";
 import { PAGE_LINKS } from "./PageBar";
@@ -29,6 +30,15 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
+  // Escape closes the mobile menu; a keyboard user otherwise has no way out
+  // short of tabbing back to the toggle.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   // A backend that has fallen over used to look exactly like a healthy, quiet
   // fleet: zeros everywhere and a "streaming" badge. Say it out loud instead.
   const [failing, setFailing] = useState(0);
@@ -36,6 +46,9 @@ export function Shell({
 
   return (
     <div className="relative min-h-[100dvh] lg:pl-60">
+      <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
+        Skip to content
+      </a>
       {/* Top bar. Was a floating translucent pill left over from the light
           theme: it rendered as a white lozenge sitting ON TOP of the first row
           of content. A full-width bar with a single hairline under it is both
@@ -58,14 +71,27 @@ export function Shell({
           </motion.div>
         )}
       </AnimatePresence>
+      {!IS_LIVE && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 border-b border-sev-warn/25 bg-ground-raised px-4 py-1.5 text-[13px] text-ink-2"
+        >
+          <DataModeBadge />
+          <span>
+            Sample data, no backend connected. Approve and reject only change this browser tab.
+          </span>
+        </div>
+      )}
       {/* phones and narrow windows: brand and menu button */}
-      <header className="flex h-14 items-center border-b border-line bg-ground-raised px-4 lg:hidden">
+      <header className="flex h-14 items-center gap-3 border-b border-line bg-ground-raised px-4 lg:hidden">
         <span className="text-[15px] font-semibold text-ink">IntelliOps</span>
+        <DataModeBadge failing={failing} compact />
         <button
           onClick={() => setOpen((o) => !o)}
           className="ml-auto flex h-9 w-9 items-center justify-center rounded-md border border-line-strong"
-          aria-label="Menu"
+          aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
+          aria-controls="mobile-menu"
         >
           <List size={18} />
         </button>
@@ -100,10 +126,7 @@ export function Shell({
           ))}
         </nav>
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-line px-4 py-3">
-          <span className="flex items-center gap-2 text-xs text-ink-3">
-            <span className={`h-2 w-2 rounded-full ${failing > 0 ? "bg-sev-crit" : "bg-sev-ok"}`} />
-            {failing > 0 ? `${failing} source${failing > 1 ? "s" : ""} down` : "Streaming"}
-          </span>
+          <DataModeBadge failing={failing} />
           <ThemeToggle />
         </div>
       </aside>
@@ -112,7 +135,10 @@ export function Shell({
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-ground/95 backdrop-blur-2xl lg:hidden"
+            id="mobile-menu"
+            role="dialog"
+            aria-label="Navigation"
+            className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-ground pt-14 lg:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -126,7 +152,8 @@ export function Shell({
                 }}
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.08 + i * 0.06, duration: 0.5, ease: fluid }}
+                transition={reduce ? { duration: 0 } : { delay: 0.05 + i * 0.04, duration: 0.35, ease: fluid }}
+                aria-current={view === t.id ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-full px-6 py-3 text-2xl font-medium tracking-tight ${
                   view === t.id ? "text-signal" : "text-ink"
                 }`}
@@ -135,7 +162,8 @@ export function Shell({
                 {t.label}
               </motion.button>
             ))}
-            <nav aria-label="More pages" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 px-6 text-sm">
+            <div className="mt-6"><ThemeToggle /></div>
+            <nav aria-label="More pages" className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 px-6 text-sm">
               {PAGE_LINKS.map((p) => (
                 <a key={p.id} href={`#/${p.id}`} onClick={() => setOpen(false)} className="text-ink-3 hover:text-ink">
                   {p.label}
@@ -147,7 +175,7 @@ export function Shell({
       </AnimatePresence>
 
       {/* view content */}
-      <main id="main" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">{children}</main>
+      <main id="main" tabIndex={-1} className="relative outline-none z-10 mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">{children}</main>
       <ToastHost />
     </div>
   );

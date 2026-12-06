@@ -207,7 +207,7 @@ export function Governance() {
                     <button
                       onClick={() => decide(p, "approved")}
                       disabled={decidingId === p.id}
-                      className="flex items-center gap-1.5 rounded-full bg-signal px-4 py-2 text-sm font-medium text-white transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded-full bg-signal px-4 py-2 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:opacity-50"
                     >
                       <Check size={14} weight="bold" /> Approve
                     </button>
