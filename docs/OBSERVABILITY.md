@@ -1,83 +1,44 @@
 # IntelliOps CoE — Observability & readiness
 
-> **Note:** this document describes the original Python implementation, kept on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch. The platform is now Rust: the behaviour and settings carry over, but file paths and commands below that mention Python do not. See [docs/rust/DECISIONS.md](rust/DECISIONS.md) for what changed.
-
 This document covers **how the services report what they are doing and whether they are
 healthy**: the structured JSON log format and its switches, and the split between a *liveness*
 probe (`/health`) and a *readiness* probe (`/ready`) that actively pings the service's
 dependencies. Read it alongside:
 
-- [architectural.md](../architectural.md) — *why* (ADR-016 records the observability & readiness
-  decisions).
-- [flow.md](../flow.md) — the per-service interfaces and status (§4, §8).
+- [architectural.md](../architectural.md) - *why* (ADR-016 records the observability and readiness
+  decisions; it was written against the Python version).
+- [flow.md](../flow.md) - the per-service interfaces and status.
 
-> **Status.** Both capabilities are **built** and wired once in the shared app factory
-> (`services/base.py` `create_app`), so every service gets them uniformly. Logging defaults to
-> human-readable **text** (so a bare `pytest` and local dev stay legible); the docker-compose
-> stack flips every app service to **json**. Readiness always pings the bus and, for the
-> database-backed services, also pings Postgres.
+> **Status.** Both are implemented once in the shared service crate
+> (`crates/service`, `init_logging` in `src/run.rs`, the probe routes in `src/http.rs`), so every
+> service gets them identically. Logging defaults to human-readable **text**; the docker-compose
+> stack sets every platform service to **json**.
 
 ---
 
 ## 1. Structured logging
 
-Logging is configured once, in `common/logging.py` `configure_logging(service_name, settings)`,
-which `create_app` calls before any handler is registered. It installs a single root
-`StreamHandler` (stderr), attaches a filter that stamps the `service` name onto every record, and
-sets the level — so **every** `logging` call anywhere in the service (and its libraries) is
-captured, with no per-call-site change.
-
 ### 1.1 The switches
 
-| Setting (`common/config.py`) | Env var | Default | Meaning |
-|------------------------------|---------|---------|---------|
-| `log_format` | `INTELLIOPS_LOG_FORMAT` | `text` | `text` \| `json` |
-| `log_level`  | `INTELLIOPS_LOG_LEVEL`  | `INFO` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` |
+| Env var | Default | Meaning |
+|---------|---------|---------|
+| `INTELLIOPS_LOG_FORMAT` | `text` | `text` or `json` |
+| `INTELLIOPS_LOG_LEVEL`  | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` (any other value falls back to info) |
 
-- **`text`** (the default) uses a plain formatter —
-  `%(asctime)s %(levelname)s %(name)s [%(service)s] %(message)s` — so local dev and pytest output
-  stay readable.
-- **`json`** emits one JSON object per line (JSON-lines), which any log aggregator can parse
-  without a grok pattern. The compose stack sets `INTELLIOPS_LOG_FORMAT: json` on each of the
-  seven app services.
+- **`text`** is the default `tracing-subscriber` formatter, written to stderr.
+- **`json`** emits one JSON object per line (JSON-lines) with the event fields flattened to the
+  top level (`flatten_event(true)`), so a log aggregator can parse it without a grok pattern.
+  `deploy/docker-compose.yml` sets `INTELLIOPS_LOG_FORMAT: json` on the platform services.
 
-`configure_logging` is idempotent: it clears its own root handlers first, so repeated
-`create_app()` calls (as in tests) never stack duplicate handlers.
-
-### 1.2 The JSON schema
-
-Every JSON line carries these fields (see `JsonFormatter.format`):
-
-| Field | Source | Notes |
-|-------|--------|-------|
-| `ts`     | `record.created`, as an ISO-8601 UTC timestamp | e.g. `2026-08-21T09:00:00.123456+00:00` |
-| `level`  | `record.levelname` | `INFO`, `WARNING`, … |
-| `logger` | `record.name` | the logger's dotted name |
-| `service`| the service filter | e.g. `correlation-service` |
-| `msg`    | `record.getMessage()` | the fully-formatted message |
-| `module` | `record.module` | source module |
-| `line`   | `record.lineno` | source line number |
-
-Two conditional additions:
-
-- **`exc_info`** — present only when the record carries an exception; the formatted traceback
-  string (from `logging.Formatter.formatException`).
-- **caller-supplied `extra={...}`** — any keys passed via `logger.info(..., extra={"k": v})` are
-  merged in as top-level fields. Standard `LogRecord` attributes are excluded (a reserved-key
-  set), so only genuinely extra fields appear. Non-JSON-native values are stringified
-  (`json.dumps(..., default=str)`).
-
-Example line (formatted for readability; emitted as a single line):
-
-```json
-{"ts":"2026-08-21T09:00:00.123456+00:00","level":"WARNING","logger":"services.correlation.app","service":"correlation-service","msg":"store reload failed, starting cold: ...","module":"app","line":107}
-```
+The exact set of keys per line is whatever `tracing-subscriber`'s JSON formatter emits for the
+installed version; this document does not enumerate them. Run a service with
+`INTELLIOPS_LOG_FORMAT=json` to see them.
 
 ---
 
 ## 2. Liveness vs. readiness
 
-The two probes answer **different** questions, and both live in `create_app` so every service
+The two probes answer **different** questions, and both are added by the shared service crate so every service
 exposes them identically. Both are always exempt from the auth gate (the middleware
 short-circuits `/health` and `/ready` before the auth predicate runs), so a compose or k8s probe
 never needs a token, in any `AUTH_MODE`.
@@ -103,19 +64,14 @@ GET /ready  ->  200  {"ready": true}
 `/ready` **actively pings** the service's dependencies on each call and reports which, if any,
 are unreachable:
 
-- **The bus is always pinged** — `app.state.bus.ping()` (`RedisBus.ping` issues a Redis `PING`).
-  A failure appends `"redis"` to the `failed` list.
-- **The database is pinged only when the service has one** — a service in postgres mode passes a
-  `readiness` callable into `create_app` that runs `db_ready(engine)`, which opens a connection
-  and executes `SELECT 1`. A failure appends `"postgres"`. In **file mode** (or for a service
-  with no database at all) the engine is `None`, `db_ready` is a no-op, and the service is
-  **bus-only** — it never claims a Postgres dependency it does not have.
+- **The bus is always pinged** (a Redis `PING`). A failure appends `"redis"` to the `failed` list.
+- **The database is pinged only when the service has one** (the service was built with a store). A failure appends `"postgres"`. A service with no database is **bus-only**: it never claims a Postgres dependency it does not have.
 
 The handler **never raises**: each check is wrapped so a failed dependency becomes an entry in
 `failed`, and the response is `503` with the list, rather than a `500`. A probe consumer can read
 the JSON body to see exactly which dependency is down.
 
-Which services check the DB (they set `app.state.db_engine` and pass `readiness`):
+Which services check the DB (those constructed with `.with_database(...)` in their `main.rs`):
 
 | Service | Bus (`bus.ping`) | Postgres (`SELECT 1`) |
 |---------|:----------------:|:---------------------:|
@@ -127,8 +83,7 @@ Which services check the DB (they set `app.state.db_engine` and pass `readiness`
 | feedback | ✓ | ✓ |
 | read | ✓ | — (no DB) |
 
-(The Postgres column reflects the compose default `STORE_BACKEND=postgres`; under the `file`
-default the engine is `None` and those services fall back to bus-only.)
+(The Postgres column assumes a Postgres store. With the in-memory store there is no database to ping; I did not check how each service's `.with_database` behaves in that mode.)
 
 ---
 
@@ -136,22 +91,22 @@ default the engine is `None` and those services fall back to bus-only.)
 
 ### 3.1 docker-compose
 
-Each of the seven app services in `deploy/docker-compose.yml` has a healthcheck that hits
-`/ready`. The shared image ships Python but **not** `curl`, so the check is a Python one-liner
-rather than a `curl` call:
+Each platform service in `deploy/docker-compose.yml` has a healthcheck that hits `/ready`. The
+images are distroless (no shell, no `curl`), so the service binary answers its own check:
+`/usr/local/bin/service healthcheck` opens a TCP connection to `localhost` and issues
+`GET /ready` (`healthcheck` in `crates/service/src/run.rs`).
 
 ```yaml
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/ready').status==200 else 1)\""]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 20s
+x-healthcheck: &healthcheck
+  test: ["CMD", "/usr/local/bin/service", "healthcheck"]
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 5s
 ```
 
-`start_period: 20s` gives a freshly-started service time to connect to Redis/Postgres before a
-failing probe counts against the retry budget, so a slow-but-healthy boot is not flagged
-unhealthy. All app services listen on internal port `8000`.
+`start_period` gives a freshly started service time to connect to Redis/Postgres before a
+failing probe counts against the retry budget. Services listen on internal port `8000`.
 
 ### 3.2 Kubernetes
 
@@ -187,14 +142,13 @@ It opens on the provisioned **IntelliOps — Logs, metrics and audit** dashboard
   service, and use the search box, a case-insensitive regex over the line. For
   anything more, the *Explore* view accepts raw LogQL, for example
   `{service="action"} |= "remediation"` or
-  `{service=~"rca|governance"} | json | level="WARNING"`.
+  `{service=~"rca|governance"} | json | level="WARN"`.
 - **Log volume** and **errors/warnings per minute**, by service. Levels come from
-  the JSON `level` field, so plain-text lines (redis, postgres, uvicorn access
-  logs) carry no level.
+  the JSON `level` field, so plain-text lines (redis, postgres) carry no level. (The WARN spelling in the LogQL example above is what `tracing` emits; I have not run that query against a live Loki.)
 - **Metrics.** CPU, p99 latency, error rate and `service_up` straight from
   Prometheus. Explore can query any metric the stack scrapes.
 - **Audit trail.** The latest 500 `audit_records` rows from Postgres (every
-  diagnosis, approval, remediation and graduation). Empty when `STORE_BACKEND=file`.
+  diagnosis, approval, remediation and graduation). Empty when the in-memory store is used.
 
 **How it works.** Grafana Alloy collects the logs: through the Docker socket in
 compose, and through the Kubernetes API (`loki.source.kubernetes`, a
@@ -208,9 +162,9 @@ Enabling the stack in the chart also switches the services to JSON logs
 **One copy of the config.** Everything lives in
 `deploy/k8s/platform/files/observability/`, where compose bind-mounts it and the
 chart reads it with `.Files.Get`. Only the Alloy discovery differs
-(`deploy/observability/alloy-docker.alloy` for compose). The dashboard is
-generated by `scripts/make-grafana-dashboard.py`; edit that and re-run it rather
-than hand-editing the JSON.
+(`deploy/observability/alloy-docker.alloy` for compose). The dashboard is a
+provisioned JSON file (`intelliops-dashboard.json`) in that folder. The Python script that
+once generated it is not in the repository, so edit the JSON directly.
 
 **Access.** Anonymous visitors get read-only *Viewer* access, a local-demo
 convenience. Editing needs the admin login (`admin`/`admin` unless you set
@@ -223,7 +177,7 @@ read-only role.
 
 ## 5. Platform self-metrics (`/_metrics`)
 
-Every platform service built with `services.base.create_app` exposes Prometheus
+Every platform service exposes Prometheus
 metrics about *itself* at `/_metrics` (not `/metrics` — read and feedback already
 serve token-gated JSON business metrics there):
 

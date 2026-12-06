@@ -6,7 +6,6 @@ This document tracks **how a signal flows through the system** and **what each f
 and why**. Read it alongside:
 
 - [architectural.md](architectural.md) — *why* the system is shaped this way (ADRs).
-- [docs/superpowers/specs/2026-08-13-intelliops-coe-design.md](docs/superpowers/specs/2026-08-13-intelliops-coe-design.md) — the full spec.
 
 > **Status (updated 2026-09-22).** The six-service closed loop is **built and running
 > end-to-end**, plus three things that came after the original design: a **read-model service**
@@ -416,4 +415,4 @@ See [docs/MERIDIAN.md](docs/MERIDIAN.md) and
   (see [ADR-019](architectural.md#adr-019--pluggable-detectors-the-finetuning-loop-and-llm-assisted-rca)).
   `robust`'s per-hour seasonal windows are also in-process only — not yet a durable
   table — so a restart re-warms them from scratch.
-- Demo/report polish, per [WORKPLAN.md](WORKPLAN.md).
+- Demo and report polish.

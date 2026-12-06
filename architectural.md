@@ -1,14 +1,15 @@
 # IntelliOps CoE — Architecture & Decisions
 
-> **Note:** this document describes the original Python implementation, kept on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch. The platform is now Rust: the behaviour and settings carry over, but file paths and commands below that mention Python do not. See [docs/rust/DECISIONS.md](docs/rust/DECISIONS.md) for what changed.
+> **Historical record.** The ADRs below were written against the original Python implementation (file names such as `services/*.py`, FastAPI, River, scikit-learn, Alembic are from that version). They are kept as the reasoning behind the design, not as a description of the current code. Where the Rust rebuild changed a decision, [docs/rust/DECISIONS.md](docs/rust/DECISIONS.md) says so; for the current layout see [docs/rust/MAP.md](docs/rust/MAP.md) and the `crates/` folder.
+>
+> Original note: this document describes the original Python implementation, kept on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch. The platform is now Rust: the behaviour and settings carry over, but file paths and commands below that mention Python do not. See [docs/rust/DECISIONS.md](docs/rust/DECISIONS.md) for what changed.
 
 This document explains **why the system is shaped the way it is**. It covers the layer model,
 the major architectural decisions (as numbered ADRs with context, trade-offs, and rejected
 alternatives), and how the design maps to the compliance obligations the project targets.
 
 - For **what each part does and how a signal flows through it**, see [flow.md](flow.md).
-- For the **full design spec** this document draws from, see
-  [docs/superpowers/specs/2026-08-13-intelliops-coe-design.md](docs/superpowers/specs/2026-08-13-intelliops-coe-design.md).
+- The original design spec was a working document and is no longer in the repository; this file is its durable record.
 
 > **Provenance.** The capstone proposal defines the problem, the five conceptual layers, the
 > phased roadmap, and the tech-stack intent. It does **not** specify service boundaries, data
@@ -798,7 +799,7 @@ desensitize the detector to a second, same-size spike later — the z-score's cl
 failure mode. Separately, RCA's `rank_hypotheses` used three fixed-confidence rules
 with no memory of which suggested runbook had actually worked before, and diagnosis
 produced no human-readable explanation beyond a short rule description. The ask (from
-`WORKPLAN.md`'s Stream B) was to make detection and RCA measurably better *and prove
+the project's earlier work plan, Stream B) was to make detection and RCA measurably better *and prove
 it* — not just add a model and assert it helps.
 
 **Decision.** Four pieces, kept strictly additive so the existing `river` default and
@@ -1945,4 +1946,4 @@ in-region/on-prem for sovereign-cloud requirements.
   like the rest of the surface, but they remain demo controls, not production endpoints.)
 
 These are maturity milestones, not gaps — calling them out is part of the design's rigor, and
-the ones scoped in [WORKPLAN.md](WORKPLAN.md) are actively being built next.
+whether any of them gets built is not decided here.

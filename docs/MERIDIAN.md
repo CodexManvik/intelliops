@@ -10,9 +10,7 @@ you break it, IntelliOps genuinely **detects → diagnoses → gates → remedia
 same closed loop documented in [flow.md](../flow.md) and [architectural.md](../architectural.md).
 
 Read this alongside [ADR-020](../architectural.md#adr-020--meridian-sample-production-system) for
-*why* it's built this way, and the design spec at
-[docs/superpowers/specs/2026-08-25-meridian-sample-system-design.md](superpowers/specs/2026-08-25-meridian-sample-system-design.md)
-for the full original design.
+*why* it's built this way.
 
 ---
 
@@ -348,8 +346,7 @@ the demo script below insists on it.
   escalates to a human rather than guessing. Both series are in the ingestion allowlists
   (`deploy/docker-compose.yml`, `deploy/k8s/platform/values-live.yaml`).
   `memory_leak` and `db_exhaustion` gained dedicated rules (both → `restart-pod`) in
-  **Metrics Phase 3** (see `docs/superpowers/specs/2026-09-06-rca-metric-rules-phase3-design.md`
-  and [ADR-028](../architectural.md#adr-028--rca-metric-family-rules--ai-computed-confidence)). The
+  **Metrics Phase 3** (see [ADR-028](../architectural.md#adr-028--rca-metric-family-rules--ai-computed-confidence)). The
   custom-fault composer does not currently flag the `crash` gap in its own UI text (it is
   documented here instead).
 - **Only the gateway has real domain routes today.** `validation`, `aggregation`, and `reporting`
