@@ -22,27 +22,23 @@ would operate on a client's behalf, with IntelliOps as the AIOps layer keeping i
 
 | Service | Domain role | Real endpoints | Fault it showcases |
 |---|---|---|---|
-| `meridian-gateway` | API front door + serves the portal UI | `POST /api/submissions`, `GET /api/reports`, ops proxy, `/admin/deploy` | **rollback-deploy** |
-| `meridian-validation` | validates submitted financial data | (fault/metrics scaffold; a real validate route is a natural next step) | **restart-pod** |
-| `meridian-aggregation` | roll-ups / heavy compute | (fault/metrics scaffold) | **scale-service** |
-| `meridian-reporting` | report generation | (fault/metrics scaffold) | **scale-service** |
+| `meridian-gateway` | API front door + serves the portal UI | `POST /api/submissions`, `GET /api/reports`, `/api/ops/*` proxy | **rollback-deploy** |
+| `meridian-validation` | validates submitted financial data | `POST /validate` | **restart-pod** |
+| `meridian-aggregation` | roll-ups / heavy compute | `POST /aggregate` | **scale-service** |
+| `meridian-reporting` | report generation | `POST /report` | **scale-service** |
 
-All four are built from one shared factory, `make_meridian_service()` in
-`services/meridian/common.py` — the same pattern `services/demo_app` established: `create_app()`
-(free `/health`, `/ready`, CORS, auth) plus a full **USE+RED metric set** (13 gauges — see §1a
-below), an `/admin/fault` + `/admin/clear` pair gated by `common.auth.require_token`, and
-`/metrics`. Only the gateway currently has real domain routes wired in (`POST /api/submissions`,
-`GET /api/reports`)
-— the other three exist as genuine, independently-faultable services with the full scaffold, ready
-for their own domain endpoints in a later pass. Two tables (`meridian_submissions`,
-`meridian_reports`) live on `common.db.METADATA` and are created by Alembic migration
-`0004_meridian.py` — no second Postgres, no second Redis; Meridian shares IntelliOps' infra.
+All four are the same Rust binary (`crates/sim`, the `meridian()` router in `src/apps.rs`) started
+with a different service name. Each exposes `/health`, `/ready`, a **USE+RED metric set** (13
+gauges, see 1a below), an `/admin/fault` and `/admin/clear` pair, and `/metrics`. The domain routes
+are stubs: in the Rust version `POST /api/submissions` just echoes the submission back and
+`GET /api/reports` returns an empty list. Nothing is stored; I found no Meridian tables in
+`crates/store`. The services exist to be faulted and watched, not to do financial work.
 
 ### 1a. Metrics — the USE+RED set
 
 Every Meridian service's `/metrics` exposes the same 13 bare `Gauge`s (no `service` label — the
 Prometheus scrape job injects it at scrape time). These are **simulated values on a synthetic
-system**, held in `MeridianState` and moved only by `/admin/fault` — not real CPU, memory, or
+system**, held in the sim's `State` (`crates/sim/src/state.rs`) and moved only by `/admin/fault` — not real CPU, memory, or
 database readings.
 
 | Metric | Family | Meaning |
@@ -75,26 +71,26 @@ The gateway additionally exposes:
 
 ## 2. The portal UI
 
-`services/meridian/ui/` is a second, independent **Vite + React + TypeScript + Tailwind** app,
-built by a multi-stage `deploy/Dockerfile.meridian` (`node:20` builds `ui/dist`, then it's copied
-into the shared Python image) and served same-origin by the gateway. It is deliberately **not**
+`meridian-ui/` is a second, independent **Vite + React + TypeScript + Tailwind** app,
+built by the `meridian-ui` stage of `deploy/Dockerfile` (a Node image builds `dist`, then it's copied
+into the `sim` image at `/app/ui`) and served same-origin by the gateway. It is deliberately **not**
 styled like the IntelliOps console: the console is dark instrument-panel + cyan + Geist; Meridian
 is a light enterprise-fintech look — white / `#F7F8FA` surfaces, near-black ink (`#0B1220`), an
 emerald brand accent (`#0E7C5A`) with a navy secondary (`#1B2A4A`), and a **Public Sans / Source
-Serif 4 / IBM Plex Mono** type stack (`services/meridian/ui/tailwind.config.js`) — so in the demo
+Serif 4 / IBM Plex Mono** type stack (`meridian-ui/tailwind.config.js`) — so in the demo
 it's visually obvious which screen is "the client's app" and which is "IntelliOps watching it."
 
 Four views:
 - **Dashboard** — submissions/reporting-period status, service health at a glance.
 - **Submit** — a form that posts a real financial submission through the gateway.
 - **Reports** — the reports list.
-- **Operations** — the demo driver: the 9 scenario presets, the custom-fault composer, a live
+- **Operations** — the demo driver: the scenario presets, the custom-fault composer, a live
   service-status strip, and the sequential-injection guard (§4).
 
 ## 3. How Meridian is wired to IntelliOps (additive only)
 
 IntelliOps' default behavior is **unchanged**. Everything below is additive wiring in the compose
-stack and Prometheus config; no IntelliOps service's Python code changed.
+stack and Prometheus config; no IntelliOps service's logic was changed to accommodate it.
 
 **a. Prometheus scrape jobs** (`deploy/prometheus.yml`) — one job per Meridian service, each
 stamping a distinct `service` label (the label RCA keys on to attribute an incident):
@@ -125,7 +121,7 @@ ingestion service's compose environment sets the query to an instant-vector **se
 INTELLIOPS_PROMETHEUS_QUERY: '{__name__=~"cpu_usage|meridian_error_rate|request_rate|latency_p50_ms|latency_p99_ms|memory_usage_mb|saturation|queue_depth|db_pool_in_use|db_pool_max|disk_usage_percent|service_up|tls_handshake_failures"}'
 ```
 
-`common/config.py`'s default stays `cpu_usage` — this override lives only in the `ingestion`
+the service default query stays `cpu_usage` — this override lives only in the `ingestion`
 service's block in `deploy/docker-compose.yml`, so the default build, the test suite, and CI never
 see it. **This was the single riskiest unknown in the design and was verified live**: the regex
 selector against a real Prometheus returns `resultType: vector` (an instant vector, exactly what
@@ -133,7 +129,7 @@ selector against a real Prometheus returns `resultType: vector` (an instant vect
 `service` label. See §5 for the full verified run (that run predates the Metrics Phase 1 metric
 broadening and used the original 2-name selector; the mechanism — and its verified correctness — is
 unchanged by adding more names to the same regex). The gateway's `/api/ops/metrics` panel
-(`services/meridian/gateway/app.py`) uses the identical 11-name selector server-side and folds every
+(`ops_metrics` in `crates/sim/src/apps.rs`) uses the identical 11-name selector server-side and folds every
 known metric name into its service's row generically (`row[name] = val`), so unknown/future series
 are ignored rather than crashing the fold.
 
@@ -154,7 +150,7 @@ Meridian throws at them — no Meridian-specific playbook was needed.
 ## 4. Fault injection: the mechanism, the scenarios, and why they must run one at a time
 
 Each Meridian service accepts `POST /admin/fault` with `{type, magnitude, duration_seconds?}`
-(`services/meridian/common.py`). As of Metrics Phase 1, `type` is one of **8 typed scenarios**,
+(`crates/sim/src/state.rs`). As of Metrics Phase 1, `type` is one of **8 typed scenarios**,
 each moving a realistic *cluster* of the USE+RED metrics from §1a rather than a single gauge:
 
 | Scenario | Metric profile (what moves) | The incident it models | Diagnosis it drives |
@@ -177,7 +173,7 @@ on `db_pool_in_use` — instead of the old hardcoded `cpu_usage < 50` check, whi
 trivially "passed" a memory or error fix without cpu ever having moved. See
 [ADR-029](../architectural.md#adr-029--per-metric-health-verification).
 
-**Phase 3 routing (`services/rca/rank.py`) and how confidence is set.** The metric-family rules
+**Phase 3 routing (`crates/rca/src/rank.rs`) and how confidence is set.** The metric-family rules
 above PROPOSE a candidate runbook from the closed 3-runbook catalog (restart-pod / scale-service /
 rollback-deploy) with a fallback confidence; `latency`/`queue_depth`/`request_rate` → `scale-service`
 and `memory`/`db_pool` → `restart-pod` are ranked so the restart family outranks the scale family on
@@ -191,14 +187,12 @@ decide *which* runbook; see [ADR-028](../architectural.md#adr-028--rca-metric-fa
 
 **The load-bearing cross-metric invariant.** `error` and `dependency_outage` are the two scenarios
 that deliberately **hold `cpu_usage` at its 18.0 baseline** while they move: RCA's
-`rank_hypotheses` (`services/rca/rank.py`) scores a saturation-token match at confidence 0.6 and an
+`rank_hypotheses` (`crates/rca/src/rank.rs`) scores a saturation-token match at confidence 0.6 and an
 error/log match at 0.58 (as of Phase 3; originally 0.5) — if either fault also spiked `cpu_usage`,
 `scale-service` would always outrank `restart-pod` and the error/outage incident would be
 misdiagnosed as a capacity problem. Keeping `cpu_usage` flat during both faults is what lets
-`restart-pod` fire at all; the same discipline is documented in `services/meridian/common.py`'s
-module docstring and enforced by `services/meridian/tests/`
-(`test_error_keeps_cpu_and_latency_at_baseline`,
-`test_dependency_outage_moves_errors_and_latency_not_cpu`). More generally, every one of the 8
+`restart-pod` fire at all; the Python version enforced this with unit tests; I have not checked which
+of the recorded cases in `crates/sim/tests/recorded.rs` covers it in the Rust port. More generally, every one of the 8
 profiles moves *only* the metrics that incident would realistically move — the shape of the anomaly
 cluster is itself part of the diagnosis, not noise, and as of Phase 3 that shape is exactly what the
 metric-family rules key on (§4 above).
@@ -225,7 +219,7 @@ path. **Honest note on coverage (updated for Phase 3):** 7 of the 8 scenarios no
 dedicated `rank_hypotheses` rule (`saturation`/`latency`/`traffic_surge` → `scale-service`;
 `error`/`dependency_outage`/`memory_leak`/`db_exhaustion` → `restart-pod`; a deploy marker →
 `rollback-deploy`). Only `crash` has **no dedicated RCA rule** — and, verified against the code, it
-was, until 2026-09-13, **never detected at all**: `MeridianState.apply()` sets an in-process `unhealthy` flag
+was, until 2026-09-13, **never detected at all**: the Python `MeridianState.apply()` set an in-process `unhealthy` flag
 that no production code path ever reads, `/metrics` does not expose it, and Meridian passes no
 `readiness` callable to `create_app`, so `/ready` keeps returning 200. A "crashed" service emits
 byte-identical exposition to a healthy one, so no telemetry changes, no Situation is created, and
@@ -333,8 +327,8 @@ the demo script below insists on it.
 - **Synthetic data.** Submissions, reports, and financial figures are placeholder values — Meridian
   is a realistic *shape*, not real client data or real audit logic.
 - **Toggle-based faults, not organic failures.** Every fault is a deliberate state flip
-  (`MeridianState.apply`) triggered by an admin call, not an emergent failure mode. This mirrors
-  `services/demo_app`'s existing `/break`/`/fix` pattern and is what makes the demo repeatable, but
+  (the state's fault-apply step) triggered by an admin call, not an emergent failure mode. This mirrors
+  the demo app's existing `/break`/`/fix` pattern and is what makes the demo repeatable, but
   it means Meridian never fails in a way its own code didn't explicitly script.
 - **Faults must be injected one at a time.** Correlation groups by time window, not by service
   (§4) — this is a real constraint of the current detector, confirmed live (§5), not just a UI
@@ -360,5 +354,5 @@ the demo script below insists on it.
   compose-based demo described here (see `deploy/k8s/README.md` for the existing k8s remediation
   path against the original demo-app).
 - **IntelliOps' own default behavior is unchanged.** Everything in §3 is additive — a fresh
-  `docker compose up` without the Meridian services, and the full `pytest` suite, both see the
+  `docker compose up` without the Meridian services, and the full test suite, both see the
   original `cpu_usage`-only ingestion query and no Meridian-specific code path.

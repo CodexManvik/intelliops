@@ -1,6 +1,6 @@
 # Real Kubernetes remediation demo
 
-> **Note:** this document describes the original Python implementation, kept on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch. The platform is now Rust: the behaviour and settings carry over, but file paths and commands below that mention Python do not. See [docs/rust/DECISIONS.md](../../docs/rust/DECISIONS.md) for what changed.
+> **Note:** this document was written for the original Python implementation and has been partly updated for the Rust rebuild: the commands that used Python inside containers now use `kubectl port-forward` and `curl`, and file references point at `crates/`. The long design discussions further down may still use Python-era names. The original note follows: this document describes the original Python implementation, kept on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch. The platform is now Rust: the behaviour and settings carry over, but file paths and commands below that mention Python do not. See [docs/rust/DECISIONS.md](../../docs/rust/DECISIONS.md) for what changed.
 
 This is the "real remediation" path: a live kind cluster running the demo-app
 and Prometheus, with the action service's remediator flipped from its default
@@ -169,24 +169,25 @@ base stack:
 Sanity check once it's up — the action container should reach the cluster:
 
 ```bash
-docker exec intelliops-action-1 python -c \
-  "from kubernetes import client, config; config.load_kube_config('/kubeconfig'); \
-   print([n.metadata.name for n in client.CoreV1Api().list_namespace().items])"
+# The action image is distroless (no shell), so check from the host instead:
+kubectl --kubeconfig deploy/.kubeconfig get namespaces
+# and watch the action service log for Kubernetes errors:
+docker compose -f deploy/docker-compose.yml logs action | tail
 ```
 
-You should see `intelliops-demo` in the printed namespace list.
+You should see `intelliops-demo` in the namespace list. (This replaces the old in-container Python check; I did not run the new commands.)
 
 ## 4. Drive the incident
 
 Break the **in-cluster** demo-app — not the `demo-app` container the base
 compose stack also runs locally. In `k8s` mode, ingestion scrapes the
 in-cluster Prometheus (which only sees the in-cluster demo-app), so that's the
-instance to break. The demo-app image is slim and has no `curl`, so drive its
-endpoints with Python:
+instance to break. The sim image is distroless (no shell, no `curl`), so
+port-forward and call it from the host:
 
 ```bash
-kubectl -n intelliops-demo exec deploy/demo-app -- \
-  python -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8080/break', method='POST'))"
+kubectl -n intelliops-demo port-forward deploy/demo-app 18080:8080 &
+curl -X POST http://localhost:18080/break
 ```
 
 (To recover it later, the same command with `/fix`.)
@@ -325,8 +326,7 @@ and the existing suite are unaffected.
 ### Enabling it
 
 `sandbox_mode` is a config-switched setting sourced from the environment the
-same way `remediator_mode` is (`common/config.py`, `Settings` with
-`env_prefix="INTELLIOPS_"`), so the corresponding environment variable is
+same way `remediator_mode` is (read from the `INTELLIOPS_`-prefixed environment by `crates/service`), so the corresponding environment variable is
 `INTELLIOPS_SANDBOX_MODE=k8s`. The overlay (`deploy/docker-compose.k8s.yml`)
 sets it on the `action` service alongside `INTELLIOPS_REMEDIATOR_MODE=k8s`
 and `INTELLIOPS_HEALTH_CHECK_MODE=k8s` (see step 3 above), so bringing the
@@ -473,10 +473,10 @@ a runbook; only a human decision **ever** registers it.
 ### Safety guarantees, stated plainly
 
 - **The closed action vocabulary is enforced at parse time, not by asking
-  nicely.** `RemediationStep.action` is a closed Pydantic `Literal[...]`
+  nicely.** `RemediationStep.action` is a closed Rust `enum`
   (the same 7 actions covered in §"Tier-2 extended-vocabulary actions" /
   "Actions permanently excluded" above). An LLM-drafted step with an
-  out-of-set action fails `Playbook.model_validate(...)` and the whole draft
+  out-of-set action fails to deserialize and the whole draft
   is discarded (`draft()` returns `None` → the route returns `422`) —
   the vocabulary boundary is a type-system guarantee, independent of
   whatever the model was told in its prompt.
@@ -519,7 +519,7 @@ registered — neither one writes a new playbook or invents an action.
 
 ### Rules first (the primary path, always on)
 
-`rank_hypotheses` (`services/rca/rank.py`) matches on literal keyword
+`rank_hypotheses` (`crates/rca/src/rank.rs`) matches on literal keyword
 substrings in the situation's metric/event names and the deploy log:
 
 - a recent deploy touching one of the affected services → `rollback-deploy`
@@ -540,14 +540,13 @@ Keyword matching misses paraphrases: a metric named
 `container_memory_working_set_bytes`, or a hypothesis worded "the service is
 thrashing under sustained load," shares no literal token with the saturation
 rule's token list, so today it falls straight into the gap even though
-`scale-service` is the right runbook. `select_runbook` (`services/rca/rank.py`)
+`scale-service` is the right runbook. `select_runbook` (`crates/rca/src/rank.rs`)
 closes part of that gap:
 
 1. It calls the existing rule path (`surface_runbook`) first. If a rule
    produced a runbook, that's the answer — `source="rule"`, done.
 2. Only if no rule fired does it hand the situation to a `RunbookSelector`
-   (`common/interfaces.py`). The shipped implementation,
-   `EmbeddingRunbookSelector` (`services/rca/adapters/runbook_selector.py`),
+   (see `crates/rca/src/semantic.rs`). The shipped implementation, embedding-based,
    embeds a query built from the top hypothesis's description plus the
    situation's signal names, embeds every **registered** playbook's curated
    `symptoms` field (a human-written "when this applies" description — see
@@ -587,8 +586,8 @@ have anything auto-select an unvetted action.
 ### Enabling it
 
 Off by default everywhere — base compose, tests, CI — via
-`runbook_selector_mode: str = "off"` in `common/config.py`
-(`Settings`, `env_prefix="INTELLIOPS_"`), which wires in `NullRunbookSelector`:
+the `runbook_selector_mode` setting
+(`INTELLIOPS_RUNBOOK_SELECTOR_MODE`), which wires in `NullRunbookSelector`:
 a selector that always returns nothing, so `select_runbook` collapses to
 exactly the rule-only behavior described above, byte-for-byte. To turn the
 fallback on:
@@ -600,8 +599,8 @@ INTELLIOPS_RUNBOOK_SELECTOR_MODE=embedding
 
 on the `rca` service. `INTELLIOPS_RUNBOOK_SELECTOR_MODE=embedding` selects
 `EmbeddingRunbookSelector` in the `_make_runbook_selector` factory
-(`services/rca/app.py`); the `ml` extra pulls in `sentence-transformers`,
-which downloads the ~80MB `all-MiniLM-L6-v2` model on first use and then
+(`crates/rca`, which embeds with candle); in the Python version the `ml` extra pulled in `sentence-transformers`,
+which downloaded the ~80MB `all-MiniLM-L6-v2` model on first use and then
 runs entirely offline (no API calls, no per-request cost). Two more knobs,
 both optional:
 
@@ -731,11 +730,11 @@ click the **"Aggregation saturated"** preset. In k8s mode this POSTs through
 the gateway's ops-proxy to the in-cluster `meridian-aggregation` pod via its
 NodePort (30812), not the compose container.
 
-**Or via kubectl**, hitting the pod directly:
+**Or via kubectl**, hitting the pod directly through a port-forward:
 
 ```bash
-kubectl -n intelliops-demo exec deploy/meridian-aggregation -- \
-  python -c "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8000/admin/fault', method='POST', data=b'{\"type\":\"saturation\"}', headers={'content-type':'application/json'}))"
+kubectl -n intelliops-demo port-forward deploy/meridian-aggregation 18000:8000 &
+curl -X POST http://localhost:18000/admin/fault -H 'content-type: application/json' -d '{"type":"saturation"}'
 ```
 
 Then:
@@ -755,12 +754,12 @@ Then:
 
 The restart-heals invariant from §4 above holds for Meridian too, for the
 same reason: the fault lives in per-process state, not on disk or in an
-external store. Meridian's `MeridianState` (`services/meridian/common.py`) is
+external store. Meridian's fault `State` (`crates/sim/src/state.rs`) is
 held in-process by each service, so recreating the process clears it.
 
 - **`restart-pod`** is the clean-success path: `rollout restart` recreates
   the `meridian-aggregation` pod, the fresh process starts with a clean
-  `MeridianState` (fault cleared), Prometheus scrapes healthy `cpu_usage` /
+  state (fault cleared), Prometheus scrapes healthy `cpu_usage` /
   `meridian_error_rate` off the new pod, the health check passes, and the
   outcome is `success / healthy`.
 - **`scale-service`** may still roll back — scaling out doesn't touch the
