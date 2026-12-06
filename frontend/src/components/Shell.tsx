@@ -53,6 +53,17 @@ export function Shell({
           theme: it rendered as a white lozenge sitting ON TOP of the first row
           of content. A full-width bar with a single hairline under it is both
           the correct dark-UI idiom and out of the content's way. */}
+      {!IS_LIVE && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 border-b border-sev-warn/25 bg-ground-raised px-4 py-1.5 text-[13px] text-ink-2"
+        >
+          <span className="hidden lg:inline-flex"><DataModeBadge /></span>
+          <span>
+            <strong className="font-medium text-sev-warn lg:hidden">Mock data. </strong>Sample incidents, no backend connected. Approve and reject only change this browser tab.
+          </span>
+        </div>
+      )}
       <div className="sticky top-0 z-40">
       <AnimatePresence>
         {failing > 0 && (
@@ -71,17 +82,6 @@ export function Shell({
           </motion.div>
         )}
       </AnimatePresence>
-      {!IS_LIVE && (
-        <div
-          role="note"
-          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 border-b border-sev-warn/25 bg-ground-raised px-4 py-1.5 text-[13px] text-ink-2"
-        >
-          <DataModeBadge />
-          <span>
-            Sample data, no backend connected. Approve and reject only change this browser tab.
-          </span>
-        </div>
-      )}
       {/* phones and narrow windows: brand and menu button */}
       <header className="flex h-14 items-center gap-3 border-b border-line bg-ground-raised px-4 lg:hidden">
         <span className="text-[15px] font-semibold text-ink">IntelliOps</span>

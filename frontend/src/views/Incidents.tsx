@@ -738,12 +738,12 @@ export function Incidents({
                         <span className="ml-auto rounded-md bg-surface-2 px-2 py-0.5 font-mono text-2xs text-ink-2">{shown.suggested_runbook_id} · hitl</span>
                       </div>
                       <p className="mt-1.5 font-mono text-2xs text-ink-3">action-service is authorized to <span className="text-ink-2">execute</span> this reversible playbook. Approve to run it, or reject to hold.</p>
-                      <div className="mt-3 flex gap-2">
-                        <button onClick={approve} disabled={gateBusy} className="group flex items-center gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button onClick={approve} disabled={gateBusy} className="group flex flex-none items-center whitespace-nowrap gap-2 rounded-full bg-signal px-5 py-2.5 text-sm font-medium text-ground-raised transition-all duration-300 ease-fluid active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50">
                           {gateBusy ? <CircleNotch size={15} weight="bold" className="animate-spin" /> : <Check size={15} weight="bold" />}
                           {gateBusy ? "Approving…" : "Approve & remediate"}
                         </button>
-                        <button onClick={reject} disabled={gateBusy} className="flex items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-5 py-2.5 text-sm text-ink-2 transition-all duration-300 ease-fluid hover:bg-surface-3 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-2">
+                        <button onClick={reject} disabled={gateBusy} className="flex flex-none items-center whitespace-nowrap gap-2 rounded-full border border-line-strong bg-surface-2 px-5 py-2.5 text-sm text-ink-2 transition-all duration-300 ease-fluid hover:bg-surface-3 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-2">
                           <X size={15} weight="bold" /> Reject
                         </button>
                         {!LIVE && (
