@@ -39,8 +39,7 @@ read token (`intelliops-demo-token`) and a personal one (`demo-operator-token`) 
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.auth.yml up -d --build
 ```
 
-Postgres and Redis come up first (health-gated), the one-shot `migrate` job applies the schema and
-exits, then the seven services start. Give them ~20s to connect, then confirm readiness (the
+Postgres and Redis come up first (health-gated); the services create any missing tables when they start, then the seven services come up. Give them ~20s to connect, then confirm readiness (the
 `/health` liveness and `/ready` readiness probes are always reachable without a token):
 
 ```bash
@@ -95,7 +94,7 @@ curl -s -X POST http://localhost:8080/break
 ```
 
 Detection takes **~15-30 seconds** — that's expected, not a hang: a real Prometheus scrape (every
-5s) + an ingestion poll (every 5s) + River needing a few samples to flag the anomaly. Watch the
+5s) + an ingestion poll (every 5s) + the detector needing a few samples to flag the anomaly. Watch the
 console, or poll:
 
 ```bash
@@ -297,10 +296,10 @@ kind delete cluster --name intelliops
 
 ## Troubleshooting
 
-- **Detection takes 15-30s.** Expected — real scrape + poll intervals + River warm-up, not a hang.
+- **Detection takes 15-30s.** Expected — real scrape + poll intervals + detector warm-up, not a hang.
 - **A service isn't answering.** Check `/ready` (not just `/health`): `/health` says the process is
   up, `/ready` says it can reach Redis + Postgres (503 with a `failed` list until it can). The
-  `migrate` job must finish before the store services are ready.
+  store-backed services create their tables on start, so give Postgres a moment.
 - **The console asks you to sign in.** Under `AUTH_MODE=token` it needs a token; use a personal
   one (`demo-operator-token` on compose) if you want to approve.
 - **`reset.sh` returns 401.** Under token mode the reset endpoints are gated — run it with
