@@ -6,7 +6,6 @@ This document tracks **how a signal flows through the system** and **what each f
 and why**. Read it alongside:
 
 - [architectural.md](architectural.md) — *why* the system is shaped this way (ADRs).
-- [docs/superpowers/specs/2026-08-13-intelliops-coe-design.md](docs/superpowers/specs/2026-08-13-intelliops-coe-design.md) — the full spec.
 
 > **Status (updated 2026-09-22).** The six-service closed loop is **built and running
 > end-to-end**, plus three things that came after the original design: a **read-model service**
@@ -274,7 +273,7 @@ projection of the event streams ([ADR-009](architectural.md#adr-009--a-read-mode
 | `situations(now_ms)` / `outcomes()` | Serve the live incident queue and outcome ticker (`GET /situations`, `GET /outcomes`). Ages out resolved/failed situations past a TTL and caps the total; **active situations are never pruned.** | Keeps the queue legible over long runs without touching the durable event log. | the projection |
 | `metrics()` | Computes the 8 dashboard KPIs — noise-reduction, **real MTTR** (mean of `outcome.ts − first_seen` over resolved situations), auto-remediated %, success rate, open/pending counts, suppressed count (`GET /metrics`). | The Overview tiles read this — every number is derived, nothing fabricated. | the projection |
 | `subscribe()` / `unsubscribe()` / `publish()` | Backs `GET /stream` (SSE): each connection gets its own bounded `asyncio.Queue`; consumer threads hand off delivery via `loop.call_soon_threadsafe(...)` (the thread-safe bridge onto the uvicorn event loop); a full queue drops the oldest event rather than blocking. | Pushes changes to the console in near-real-time without the projection needing per-event serialization or a new dependency ([ADR-018](architectural.md#adr-018--real-time-console-read-path-sse)). | the projection, the uvicorn event loop |
-| `reset()` | Clears the projection (`POST /reset`). Paired with correlation's `POST /reset-baseline` and demo-app's `/fix` (see [`scripts/reset.sh`](../scripts/reset.sh)). | A one-command clean slate for repeatable simulation runs — **a simulation control, not a production endpoint.** | the projection |
+| `reset()` | Clears the projection (`POST /reset`). Paired with correlation's `POST /reset-baseline` and demo-app's `/fix` (see [`scripts/reset.sh`](scripts/reset.sh)). | A one-command clean slate for repeatable simulation runs — **a simulation control, not a production endpoint.** | the projection |
 
 ## 6. Two worked scenarios
 
@@ -416,4 +415,4 @@ See [docs/MERIDIAN.md](docs/MERIDIAN.md) and
   (see [ADR-019](architectural.md#adr-019--pluggable-detectors-the-finetuning-loop-and-llm-assisted-rca)).
   `robust`'s per-hour seasonal windows are also in-process only — not yet a durable
   table — so a restart re-warms them from scratch.
-- Demo/report polish, per [WORKPLAN.md](WORKPLAN.md).
+- Demo and report polish.

@@ -33,7 +33,7 @@ data:
   INTELLIOPS_RCA_URL: {{ printf "http://rca:8000" | quote }}
   # INTELLIOPS_DATABASE_URL is NOT here — it embeds the DB password, so it lives
   # in the `postgres-credentials` Secret and reaches services via envFrom:secretRef
-  # (issue #57). (It uses the psycopg v3 driver + the plain `postgres` Service host.)
+  # (issue #57). (It uses the plain `postgres` Service host.)
   # Correlation / detection / RCA / action posture (safe by default; live overlay flips these).
   INTELLIOPS_CORRELATOR_KIND: {{ .Values.env.CORRELATOR_KIND | quote }}
   # RobustCorrelator's per-(metric, hour-bucket) window, and how full it must be

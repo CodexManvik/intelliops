@@ -1,0 +1,56 @@
+# deploy/docker-compose.prebuilt.yml
+# Run the platform from the images the CI `publish` job pushes to GHCR instead of
+# building them locally (a local build compiles the whole Rust workspace and takes
+# several minutes). Layer it on the base stack:
+#
+#   IMAGE_TAG=<full git sha of a master commit> \
+#     docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prebuilt.yml up -d --no-build --wait
+#
+# Facts from .github/workflows/ci.yml: images are named ghcr.io/<owner>/intelliops-<name>
+# and tagged ONLY with the commit SHA (no `latest`); `publish` runs on pushes to master
+# after the smoke tests pass. IMAGE_TAG therefore has no default and must be set.
+# Not verified: that these packages exist and are public. If the pull is denied, run
+# `docker login ghcr.io` with a token that can read packages, or build locally instead.
+#
+# Needs Docker Compose 2.24+ (for `!reset`).
+x-prebuilt: &prebuilt
+  build: !reset null
+  pull_policy: always
+
+services:
+  ingestion:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-ingestion:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  correlation:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-correlation:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  rca:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-rca:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  action:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-action:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  governance:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-governance:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  feedback:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-feedback:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  read:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-read:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  demo-app:
+    <<: *prebuilt
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-sim:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+  meridian-gateway:
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-sim:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+    pull_policy: always
+  meridian-validation:
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-sim:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+    pull_policy: always
+  meridian-aggregation:
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-sim:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+    pull_policy: always
+  meridian-reporting:
+    image: ghcr.io/${GHCR_OWNER:-codexmanvik}/intelliops-sim:${IMAGE_TAG:?set IMAGE_TAG to a published commit SHA}
+    pull_policy: always

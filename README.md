@@ -1,8 +1,12 @@
 # IntelliOps CoE
 
+[![CI](https://github.com/CodexManvik/intelliops/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/CodexManvik/intelliops/actions/workflows/ci.yml)
+
 **Agentic AIOps — real detection, diagnosis, and automated remediation with a human in the loop.**
 
-> A production-credible, end-to-end AIOps platform written in Rust: seven platform services, a React operator console, a real Kubernetes remediation path, anomaly detection and AI-assisted diagnosis, and a financial-reporting sample system as its live target. Every number on the dashboard is real; remediation is gated; every decision is audited.
+> An end-to-end AIOps platform written in Rust: seven platform services, a React operator console, a real Kubernetes remediation path, anomaly detection and AI-assisted diagnosis, and a financial-reporting sample system as its target. Remediation is gated and every decision is audited.
+>
+> **The console defaults to mock data.** `VITE_DATA_MODE` is `mock` unless you set it to `live` (see [Quickstart](#quickstart)); in mock mode the numbers are scripted, not read from the running stack. In live mode they come from the platform services.
 >
 > It began as a Python application and was [rebuilt in Rust](#python-vs-rust) against recordings of the original's behaviour. The Python version is preserved on the [`python-legacy`](https://github.com/CodexManvik/intelliops/tree/python-legacy) branch.
 
@@ -10,23 +14,32 @@
 
 ---
 
-<!-- ═══════════════════════════════════════════════════════════════════
-     DEMO VIDEO — drop your launch video embed here
-     ════════════════════════════════════════════════════════════════ -->
-
 ## Demo
 
-<!-- Replace the block below with your video embed or a linked thumbnail.
-     Example (YouTube): [![Watch the demo](docs/assets/thumbnail.png)](https://youtu.be/YOUR_ID)
-     Example (mp4 in repo): <video src="docs/assets/demo.mp4" controls width="100%"></video>  -->
+Screen captures of the operator console, one per stage of an incident. Click a thumbnail to play the clip (mp4, 0.5-1.1 MB each). The repository does not record whether each was captured on mock or live data.
 
-> 📹 **Demo video coming soon** — live incident detection → diagnosis → HITL approval → real pod remediation, in under 3 minutes.
+| | | |
+|---|---|---|
+| [![Record](site/public/clips/record.jpg)](site/public/clips/record.mp4)<br>Record | [![Correlate](site/public/clips/correlate.jpg)](site/public/clips/correlate.mp4)<br>Correlate | [![Diagnose](site/public/clips/diagnose.jpg)](site/public/clips/diagnose.mp4)<br>Diagnose |
+| [![Approve](site/public/clips/approve.jpg)](site/public/clips/approve.mp4)<br>Approve | [![Verify](site/public/clips/verify.jpg)](site/public/clips/verify.mp4)<br>Verify | [![Agent activity](site/public/clips/agent.jpg)](site/public/clips/agent.mp4)<br>Agent activity |
+
+Console screenshots (light and dark themes are both in [`docs/screenshots`](docs/screenshots)):
+
+| Overview | Incidents | Governance | Agent activity |
+|---|---|---|---|
+| ![Overview](docs/screenshots/dark-1-overview.png) | ![Incidents](docs/screenshots/dark-2-incidents.png) | ![Governance](docs/screenshots/dark-3-governance.png) | ![Agent activity](docs/screenshots/dark-4-agent-activity.png) |
+
+Architecture and flow diagrams are in [`docs/diagrams`](docs/diagrams) (open `index.html`), for example:
+
+![Architecture](docs/diagrams/01-architecture.light.svg)
+
+![Incident flow](docs/diagrams/02-incident-flow.light.svg)
 
 ---
 
 ## What it does
 
-Modern cloud estates emit **500–1,200 alerts per day**. The large majority is noise. SREs burn their on-call hours triaging it instead of fixing things, which keeps MTTR stuck in the hours range and drives burnout.
+Modern cloud estates emit a lot of alerts, and much of it is noise. SREs spend on-call hours triaging it instead of fixing things.
 
 IntelliOps attacks that from four angles simultaneously:
 
@@ -43,14 +56,17 @@ And the system **learns**: every outcome (success, rollback, escalation) feeds b
 
 ## What's actually running
 
-This isn't a mock dashboard. The full stack runs with one `docker compose up`:
+The backend runs with one `docker compose up` (the console is started separately, see [Quickstart](#quickstart)):
 
-- **Seven platform services** (Rust: tokio and axum) talking over Redis Streams
+- **Seven platform services** (Rust: tokio and axum) talking over Redis Streams: `ingestion`, `correlation`, `rca`, `action`, `governance`, `feedback`, `read`
 - **Real Prometheus** scraping real, breakable targets
 - **A live SSE pipeline** that streams each incident through Detect → Correlate → Diagnose → Approve → Execute → Verify
 - **Real Kubernetes remediation** on a kind or k3s cluster: approving a fix restarts or scales a real pod, and a real health check verifies it
 - **Postgres-backed durable state**: the audit trail, playbook registry, pending approvals and the detector's learned baseline survive a restart
-- **Meridian**, a four-service financial-reporting sample system with eight fault types, running alongside as the thing being watched
+- **Meridian**, a four-service sample system (`meridian-gateway`, `-validation`, `-aggregation`, `-reporting`) with eight fault types, plus the `demo-app`. All five are one Rust binary (`crates/sim`) started with different names, running alongside as the things being watched
+- **Grafana, Loki and Alloy** for logs and metrics (see below)
+
+The compose file therefore has 12 application containers (7 platform + `demo-app` + 4 Meridian) plus Redis, Postgres, Prometheus, Loki, Alloy and Grafana. The Cargo workspace has 15 crates: those 8 binaries and 7 libraries.
 
 ---
 
@@ -75,7 +91,7 @@ This isn't a mock dashboard. The full stack runs with one `docker compose up`:
                                    React console (SSE)
 ```
 
-Six services communicate over an event bus. The only synchronous step is `action → governance` — the human-in-the-loop gate is enforced in the call graph itself, not by convention. Full walkthrough in [flow.md](flow.md); the reasoning behind every decision is in [architectural.md](architectural.md).
+The platform services communicate over an event bus. The only synchronous step is `action → governance` — the human-in-the-loop gate is enforced in the call graph itself, not by convention. Full walkthrough in [flow.md](flow.md); the reasoning behind every decision is in [architectural.md](architectural.md).
 
 ### Design principles
 
@@ -166,16 +182,25 @@ Every intentional behaviour change is listed in [docs/rust/DECISIONS.md](docs/ru
 
 ## Quickstart
 
-```bash
-# 1. Start the full stack (Redis, Postgres, 7 services, Prometheus, demo app, Meridian)
-docker compose -f deploy/docker-compose.yml up --build
+Prerequisites: Docker with Compose 2.24 or newer, and Node with npm for the console.
 
-# 2. Start the console in live mode
+```bash
+# Backend: Redis, Postgres, 7 platform services, Prometheus, demo app, Meridian, Grafana.
+# The first build compiles the whole Rust workspace and takes several minutes.
+docker compose -f deploy/docker-compose.yml up -d --build --wait
+
+# Console, in live mode (the example file ships VITE_DATA_MODE=mock)
 cd frontend && cp .env.example .env.local
-# edit .env.local → VITE_DATA_MODE=live
+# edit .env.local -> VITE_DATA_MODE=live
 npm install && npm run dev
 # open http://localhost:5173
 ```
+
+`bash scripts/demo.sh` (or `make demo`) does the same in one command: it copies the env examples if they are missing, sets live mode, starts the stack and runs the console. Add `--no-console` for the backend only.
+
+To skip the local build, `IMAGE_TAG=<commit sha> bash scripts/demo.sh --prebuilt` pulls the images the CI `publish` job pushes to GHCR (they are tagged by commit SHA only, there is no `latest`). It is not verified that those packages exist or are public, so treat that path as untested.
+
+The compose stack was not started while this README was revised (no Docker daemon was available), so no startup time is claimed; CI's `compose-smoke` job is what exercises it.
 
 **Logs, metrics and the audit trail in one place:** Grafana at
 <http://localhost:3000> (on kind: <http://localhost:30300>). Every container's
@@ -194,7 +219,7 @@ dashboard, viewable without logging in. See [docs/OBSERVABILITY.md](docs/OBSERVA
 ./scripts/reset.sh
 ```
 
-Detection takes **15–30 seconds** — that's a real Prometheus scrape cycle plus River needing a few samples to flag the anomaly, not a mock timer.
+Detection takes roughly **15–30 seconds** (the figure from [docs/DEMO.md](docs/DEMO.md)): a real Prometheus scrape cycle plus the detector needing a few samples to flag the anomaly, not a mock timer.
 
 > **For a step-by-step demo walkthrough** (including real kind-cluster remediation), see [docs/DEMO.md](docs/DEMO.md).
 
@@ -204,7 +229,7 @@ Detection takes **15–30 seconds** — that's a real Prometheus scrape cycle pl
 # deploy/.env  (gitignored)
 VITE_OPERATOR_NAME=your-name    # shows in approvals + audit trail
 INTELLIOPS_LLM_ENDPOINT=https://api.groq.com/openai/v1   # optional: LLM explanations
-INTELLIOPS_LLM_API_KEY=gsk_...
+INTELLIOPS_LLM_API_KEY=<your key>
 INTELLIOPS_LLM_MODEL=llama-3.3-70b-versatile
 ```
 
@@ -214,17 +239,17 @@ INTELLIOPS_LLM_MODEL=llama-3.3-70b-versatile
 
 Every incident in a demo needs a real target. **Meridian** (`crates/sim`, with its UI in `meridian-ui/`) is a four-service financial/audit reporting sample platform — gateway, validation, aggregation, reporting — with its own client portal and ops panel. It runs alongside IntelliOps in the same compose file and gives the pipeline something genuinely production-shaped to watch.
 
-Each service emits a **USE+RED metric set** (11 gauges: CPU, memory, disk, queue depth, DB-pool, request rate, error rate, p50/p99 latency) and accepts **8 typed fault scenarios**, each moving a realistic cluster of those metrics rather than a single gauge.
+Each service emits a **USE+RED metric set** (13 gauges, including CPU, memory, disk, queue depth, DB-pool, request rate, error rate, p50/p99 latency; see [docs/MERIDIAN.md](docs/MERIDIAN.md)) and accepts **8 typed fault scenarios**, each moving a realistic cluster of those metrics rather than a single gauge.
 
-Three scenarios were verified live end-to-end against real Docker, each producing the expected, genuinely different diagnosis:
+[docs/MERIDIAN.md](docs/MERIDIAN.md) records three scenarios as having been run end to end, each producing a different expected diagnosis. That was run on the original Python version; It has not been re-run against the Rust services, so the table below is the expected behaviour, not a fresh measurement:
 
-| Fault | Service | Correct diagnosis |
+| Fault | Service | Expected diagnosis |
 |---|---|---|
 | CPU saturation | meridian-aggregation | `scale-service` |
 | Error-rate spike | meridian-validation | `restart-pod` |
 | Recent deploy + saturation | meridian-gateway | `rollback-deploy` (outranks saturation) |
 
-Meridian is wired to IntelliOps through **additive-only** changes — a Prometheus scrape job per service and a broadened ingestion selector. No IntelliOps service code changed. See [docs/MERIDIAN.md](docs/MERIDIAN.md).
+Meridian is wired to IntelliOps through additive changes: a Prometheus scrape job per service and a broadened ingestion selector. See [docs/MERIDIAN.md](docs/MERIDIAN.md).
 
 ---
 
@@ -235,7 +260,7 @@ Meridian is wired to IntelliOps through **additive-only** changes — a Promethe
 - **Pre-flight sandbox** — fixes are rehearsed on an isolated namespace clone; a failed rehearsal blocks auto-remediation and surfaces the verdict in the UI
 - **Immutable audit trail** — every RBAC decision, approval, execution, and outcome is recorded in Postgres, threaded by `correlation_id`
 - **AI is bounded** — the AI can *draft* a runbook for a gap, but it cannot join the registry without a human approval; it can *rank* vetted playbooks by embedding similarity, but it never chooses an unvetted fix
-- **Compliance-aligned** — NIST AI RMF (Govern/Map/Measure/Manage), EU AI Act risk-tiered documentation, DORA 4-hour notification window; deployable on-prem for sovereign-cloud needs
+- **Compliance mapping, not compliance** — [architectural.md](architectural.md) maps the design to NIST AI RMF, the EU AI Act and DORA. That is a design document, not an audit or certification.
 
 ---
 
@@ -265,15 +290,15 @@ CI runs all of these, plus Helm rendering, dependency audits and a full compose 
 | Seven-service closed loop (detect → diagnose → approve → execute → verify → retrain) | ✅ |
 | Real Kubernetes remediation + rollback on a kind cluster | ✅ |
 | Postgres persistence — audit trail, playbook registry, durable approvals, baseline snapshot | ✅ |
-| Pluggable detectors — River (online z-score), robust seasonal, trained IsolationForest | ✅ |
+| Pluggable detectors — online z-score, robust seasonal, hand-written isolation forest | ✅ |
 | Reliability-weighted + LLM-explained RCA with a committed CI benchmark | ✅ |
 | Semantic runbook selection via embedding similarity (now on by default) | ✅ |
 | AI-authored runbook drafting — propose-only, human-approval gate, type-safe actions | ✅ |
 | Pre-flight sandbox rehearsal on an isolated namespace clone | ✅ |
-| Destructive-action denylist (7 typed Deployment-scoped verbs; `Literal` closed) | ✅ |
+| Destructive-action denylist (7 typed Deployment-scoped verbs; a closed Rust `enum`) | ✅ |
 | Real-time React console — SSE pipeline view, audit explorer, light/dark theme | ✅ |
 | Agent Activity trace — live step-by-step view of the AI runbook author as it works | ✅ |
-| Meridian sample financial platform — 4 services, 8 fault scenarios, verified live | ✅ |
+| Meridian sample platform — 4 services, 8 fault scenarios | ✅ |
 | Edge auth (bearer token, timing-safe), structured JSON logging, readiness probes | ✅ |
 | Whole-stack Helm deploy; multi-arch images | ✅ |
 | Rebuilt in Rust, checked against recorded behaviour | ✅ |
@@ -284,10 +309,10 @@ CI runs all of these, plus Helm rendering, dependency audits and a full compose 
 
 | Document | What it covers |
 |---|---|
-| [architectural.md](architectural.md) | Design principles, layer mapping, 30 ADRs with context and trade-offs |
+| [architectural.md](architectural.md) | Design principles, layer mapping, 34 ADRs with context and trade-offs (written against the Python version; historical record) |
 | [flow.md](flow.md) | One-incident journey, bus topics, data contracts, per-function service reference |
 | [docs/DEMO.md](docs/DEMO.md) | Guided two-act demo — live loop then real kind-cluster remediation |
-| [docs/MERIDIAN.md](docs/MERIDIAN.md) | The sample financial platform — services, fault scenarios, verified results, honest limits |
+| [docs/MERIDIAN.md](docs/MERIDIAN.md) | The sample platform — services, fault scenarios, results from the Python version, honest limits |
 | [docs/rust/DECISIONS.md](docs/rust/DECISIONS.md) | Decisions of the Rust rebuild and every intentional behaviour change |
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Correlator benchmark — methodology, results table, where `robust`/`trained` win and cost |
 | [docs/PERSISTENCE.md](docs/PERSISTENCE.md) | Postgres backend — schema, `STORE_BACKEND` switch, migrations, durable runtime state |
@@ -317,29 +342,33 @@ intelliops/
 ├── frontend/           React operator console
 ├── meridian-ui/        Meridian ops panel
 ├── deploy/             Dockerfile, compose, Helm chart, kind
+├── scripts/            demo, chaos, reset, smoke, load test
+├── site/               project website (Astro)
 ├── testdata/           recorded behaviour of the original
-└── docs/
+└── docs/               guides, diagrams, screenshots
 ```
 
 ---
 
 ## Why this exists
 
-SRE/DevOps engineers spend most of their on-call hours on manual log correlation and alert triage — not on resolution. Downtime costs enterprises roughly **$15,000/minute** (Splunk & Cisco with Oxford Economics, 2026), yet most AIOps setups treat correlation and remediation as disconnected, static systems that can't improve over time.
+SRE/DevOps engineers spend much of their on-call time on manual log correlation and alert triage rather than resolution, and most AIOps setups treat correlation and remediation as disconnected, static systems that can't improve over time.
 
 IntelliOps is built around two ideas:
 
 1. **The loop closes.** Remediation outcomes feed back into the correlation model so accuracy compounds instead of freezing at deployment-day quality.
 2. **A governed Center of Excellence, not a point tool.** RBAC, audit, rollback, and a shared playbook registry are a single control plane — countering the well-documented point-solution anti-pattern in AIOps adoption.
 
-Target outcomes (from the proposal, grounded in cited industry data):
+Targets from the original project proposal. These are goals, **not measurements**: IntelliOps has not been run against a production estate, and none of these figures has been measured.
 
-| KPI | Target |
+| KPI | Proposal target |
 |---|---|
 | MTTR reduction | 40–60% |
 | Alert volume reduction | 80–95% |
 | Low-risk incidents auto-remediated | 30–60% (phased) |
 | SRE on-call burden | ~30–40% reduction |
+
+What *has* been measured is in [Python vs Rust](#python-vs-rust) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ---
 

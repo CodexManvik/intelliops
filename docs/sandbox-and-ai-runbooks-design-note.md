@@ -9,8 +9,7 @@ Grounding (so this isn't hand-waving): everything below is checked against the r
 `common/contracts.py` (the 4-action vocabulary), `services/action/remediate.py` (the gates),
 `services/action/adapters/remediator.py` (what `dry_run` really is),
 `services/action/adapters/k8s_remediator.py` + `k8s_health.py` (the real k8s path),
-`architectural.md` (ADR-007 / ADR-008 / ADR-013), and `TODO.md` (the sandbox is a MEDIUM item,
-not built yet).
+`architectural.md` (ADR-007 / ADR-008 / ADR-013), (the sandbox was not built yet when this note was written; it is built now).
 
 ---
 
@@ -328,8 +327,7 @@ existing is rewritten.
 - Clone Deployment+Service+ConfigMap into `intelliops-sandbox-<id>`; **reuse
   `KubernetesHealthChecker`** (pod-ready + metric predicate) against the copy; match resource
   requests/limits to the real Deployment; teardown on resolve.
-- Add a `preflight()` step in `execute_remediation` **between HITL-approval and execute** (the
-  `TODO.md` MEDIUM item already scopes this seam). Additive `preflight` result field on the
+- Add a `preflight()` step in `execute_remediation` **between HITL-approval and execute** (the seam this note identified). Additive `preflight` result field on the
   outcome contract; project through the read model; render one **"pre-flight ✓ validated before
   executed"** row in the incident timeline.
 

@@ -182,7 +182,7 @@ postgres:
   image: postgres:16
   # DEMO credentials. For anything real, pre-create a Secret holding
   # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB and INTELLIOPS_DATABASE_URL
-  # (postgresql+psycopg://<user>:<password>@postgres:5432/<db>) and name it here;
+  # (postgresql://<user>:<password>@postgres:5432/<db>) and name it here;
   # the chart then renders no Secret and ignores `password` below.
   existingSecret: ""
   user: intelliops

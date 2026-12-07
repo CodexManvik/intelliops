@@ -1,5 +1,11 @@
 name: intelliops
 
+# DEMO-ONLY CREDENTIALS: the Postgres password (intelliops), the Grafana admin login
+# (admin/admin) and the database URLs below are public defaults for a local demo.
+# Only Redis and Postgres publish on 127.0.0.1; the service ports and Grafana are
+# published on all interfaces. Change the credentials, and bind ports to 127.0.0.1,
+# before exposing this beyond your own machine.
+
 # The binary answers its own healthcheck (GET /ready): the images have no shell.
 x-healthcheck: &healthcheck
   test: ["CMD", "/usr/local/bin/service", "healthcheck"]
