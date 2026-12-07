@@ -359,7 +359,7 @@ export function System() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="rounded-full bg-signal px-5 py-2 text-sm font-medium text-white shadow-[0_8px_24px_-6px_rgba(0,113,227,0.35)] transition-all duration-300 hover:shadow-[0_12px_32px_-6px_rgba(0,113,227,0.45)] disabled:opacity-40"
+              className="rounded-full bg-signal px-5 py-2 text-sm font-medium text-ground-raised transition-all duration-300 hover:shadow-[0_12px_32px_-6px_rgba(0,113,227,0.45)] disabled:opacity-40"
             >
               {saving ? "Saving…" : "Save"}
             </button>

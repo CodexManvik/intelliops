@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
-import { ArrowUpRight } from "@phosphor-icons/react";
+import { ArrowUpRight, WarningCircle } from "@phosphor-icons/react";
+import { IS_LIVE } from "../data/mode";
 import type { Severity, SituationStatus } from "../data/types";
 
 /* ---------------------------------------------------------------------------
@@ -242,3 +243,92 @@ export function timeAgo(ts: number | string): string {
 }
 
 export { motion };
+
+/* ---------------------------------------------------------------------------
+   Data-mode indicator. Mock is the default build mode, so the console must
+   never let sample incidents be mistaken for a real fleet. Mock gets a
+   warning-toned pill (text + dot, not colour alone); live reports the stream.
+--------------------------------------------------------------------------- */
+export function DataModeBadge({ failing = 0, compact = false }: { failing?: number; compact?: boolean }) {
+  if (!IS_LIVE) {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-md border border-sev-warn/35 bg-sev-warn/10 px-2 py-0.5 text-2xs font-medium text-sev-warn"
+        title="Mock data mode (VITE_DATA_MODE is not set to live): every incident, metric and approval here is bundled sample data."
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+        {compact ? "Mock" : "Mock data"}
+      </span>
+    );
+  }
+  const down = failing > 0;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-2xs font-medium ${
+        down ? "border-sev-crit/35 bg-sev-crit/10 text-sev-crit" : "border-sev-ok/35 bg-sev-ok/10 text-sev-ok"
+      }`}
+      title={down ? "Live mode: some data sources are failing." : "Live mode: reading from the IntelliOps backend."}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full bg-current ${down ? "" : "animate-beat"}`} aria-hidden />
+      {down ? `Live · ${failing} down` : "Live"}
+    </span>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   Empty / loading / error states.
+--------------------------------------------------------------------------- */
+export function EmptyState({
+  title,
+  children,
+  icon,
+  className = "",
+}: {
+  title: string;
+  children?: ReactNode;
+  icon?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong px-6 py-12 text-center ${className}`}
+    >
+      {icon && <span className="mb-3 text-ink-3">{icon}</span>}
+      <p className="text-sm font-medium text-ink">{title}</p>
+      {children && <p className="mt-1 max-w-[52ch] text-[13px] leading-relaxed text-ink-3">{children}</p>}
+    </div>
+  );
+}
+
+export function ErrorState({
+  title = "Could not load data",
+  detail,
+  className = "",
+}: {
+  title?: string;
+  detail?: string | null;
+  className?: string;
+}) {
+  return (
+    <div role="alert" className={`rounded-lg border border-sev-crit/30 bg-sev-crit/[0.07] p-4 ${className}`}>
+      <div className="flex items-center gap-2 text-sm font-medium text-sev-crit">
+        <WarningCircle size={16} weight="fill" aria-hidden />
+        {title}
+      </div>
+      <p className="mt-1 text-[13px] text-ink-2">
+        The request failed. The console keeps retrying every few seconds; what is shown may be stale.
+      </p>
+      {detail && <p className="mt-1.5 break-words font-mono text-2xs text-ink-3">{detail}</p>}
+    </div>
+  );
+}
+
+/** Placeholder block. Shimmer is the existing `sweep` keyframe; the global
+ *  reduced-motion rule collapses it to a static block. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-md bg-surface-2 ${className}`} aria-hidden>
+      <div className="absolute inset-0 animate-sweep bg-gradient-to-r from-transparent via-surface-3/60 to-transparent" />
+    </div>
+  );
+}
